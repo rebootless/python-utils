@@ -31,9 +31,9 @@ Examples:
 Options:
   -h, --help                 Show this help message
   -v, --version              Show version information
-  --input IMAGE.png          Source PNG image                    (required)
-  --output OUTPUT.png        Output PNG image                     (required)
-  --scale N                  Integer pixel replication factor     [default: 2]
+  --input IMAGE.png          Source PNG image                  (required)
+  --output OUTPUT.png        Output PNG image                  (required)
+  --scale N                  Integer pixel replication factor  [default: 2]
 """
 
 
