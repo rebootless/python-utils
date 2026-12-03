@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 
-# Convert an image using ordered (Bayer matrix) dithering
+# Convert an image using error diffusion dithering
 
 # Requirements:
 # sudo apt install python3-pil python3-numpy
@@ -19,23 +19,25 @@ except ImportError:
 VERSION = "1.0.0"
 
 HELP = """
-Description: Apply ordered (Bayer matrix) dithering.
+Description: Apply error diffusion dithering.
 
 Usage:
   {name} [OPTIONS] --input IMAGE --output OUTPUT
 
 Examples:
   python3 {name} --input photo.jpg --output photo.png
-  python3 {name} --input photo.jpg --output photo.png --matrix bayer8
-  python3 {name} --input photo.jpg --output photo.png --invert
+  python3 {name} --input photo.jpg --output photo.png --algorithm atkinson
+  python3 {name} --input photo.jpg --output photo.png --algorithm jjn --serpentine
   python3 {name} --input photo.jpg --output photo.png --colorize
 
 Options:
   -h, --help                 Show this help message
   -v, --version              Show version information
-  --input IMAGE              Source image file                           (required)
-  --output OUTPUT            .png/.jpg/.webp/.bmp output image           (required)
-  --matrix SIZE              Bayer matrix: bayer2|bayer4|bayer8|bayer16  [default: bayer4]
+  --input IMAGE              Source image file                                    (required)
+  --output OUTPUT            .png/.jpg/.webp/.bmp output image                    (required)
+  --algorithm ALGO           floyd|atkinson|jjn|stucki|burkes|sierra|sierra_lite  [default: floyd]
+  --serpentine               Alternate scan direction on every row; reduces
+                             worm artifacts typical of plain row-by-row scans
   --invert                   Invert the input before dithering
   --colorize                 Dither each RGB channel independently
                              NOTE: colour output is often noisy; monochrome
@@ -44,16 +46,40 @@ Options:
 
 IMAGE_EXTS = {".png", ".jpg", ".jpeg", ".webp", ".bmp"}
 
-
-def bayer(n):
-    # Recursive Bayer matrix, normalized to 0..1
-    def raw(k):
-        if k == 2:
-            return np.array([[0, 2], [3, 1]], dtype=np.float64)
-        m = raw(k // 2)
-        return np.block([[4 * m, 4 * m + 2],
-                         [4 * m + 3, 4 * m + 1]])
-    return (raw(n) / (n * n)).astype(np.float32)
+# Kernels: (dx, dy, weight). Coordinates are relative to the current pixel;
+# dy must be >= 0 and (dx, dy) must point to a pixel that is not yet visited.
+KERNELS = {
+    "floyd": [
+        (1, 0, 7 / 16), (-1, 1, 3 / 16), (0, 1, 5 / 16), (1, 1, 1 / 16),
+    ],
+    "atkinson": [
+        (1, 0, 1 / 8), (2, 0, 1 / 8),
+        (-1, 1, 1 / 8), (0, 1, 1 / 8), (1, 1, 1 / 8),
+        (0, 2, 1 / 8),
+    ],
+    "jjn": [
+        (1, 0, 7 / 48), (2, 0, 5 / 48),
+        (-2, 1, 3 / 48), (-1, 1, 5 / 48), (0, 1, 7 / 48), (1, 1, 5 / 48), (2, 1, 3 / 48),
+        (-2, 2, 1 / 48), (-1, 2, 3 / 48), (0, 2, 5 / 48), (1, 2, 3 / 48), (2, 2, 1 / 48),
+    ],
+    "stucki": [
+        (1, 0, 8 / 42), (2, 0, 4 / 42),
+        (-2, 1, 2 / 42), (-1, 1, 4 / 42), (0, 1, 8 / 42), (1, 1, 4 / 42), (2, 1, 2 / 42),
+        (-2, 2, 1 / 42), (-1, 2, 2 / 42), (0, 2, 4 / 42), (1, 2, 2 / 42), (2, 2, 1 / 42),
+    ],
+    "burkes": [
+        (1, 0, 8 / 32), (2, 0, 4 / 32),
+        (-2, 1, 2 / 32), (-1, 1, 4 / 32), (0, 1, 8 / 32), (1, 1, 4 / 32), (2, 1, 2 / 32),
+    ],
+    "sierra": [
+        (1, 0, 5 / 32), (2, 0, 3 / 32),
+        (-2, 1, 2 / 32), (-1, 1, 4 / 32), (0, 1, 5 / 32), (1, 1, 4 / 32), (2, 1, 2 / 32),
+        (-1, 2, 2 / 32), (0, 2, 3 / 32), (1, 2, 2 / 32),
+    ],
+    "sierra_lite": [
+        (1, 0, 2 / 4), (-1, 1, 1 / 4), (0, 1, 1 / 4),
+    ],
+}
 
 
 def load_image(path, invert=False):
@@ -67,18 +93,39 @@ def load_image(path, invert=False):
     return composed
 
 
-def apply_ordered(img, matrix):
+def _diffuse_channel(channel, kernel, serpentine):
+    # In-place error diffusion on a single 2D float array. The array ends up
+    # holding 0.0 / 255.0 in every pixel; the returned array is just for
+    # convenience.
+    h, w = channel.shape
+    for y in range(h):
+        rev = serpentine and (y & 1)
+        xs = range(w - 1, -1, -1) if rev else range(w)
+        dx_sign = -1 if rev else 1
+        for x in xs:
+            old = channel[y, x]
+            new = 255.0 if old >= 127.5 else 0.0
+            channel[y, x] = new
+            err = old - new
+            if err == 0.0:
+                continue
+            for dx, dy, weight in kernel:
+                nx = x + dx * dx_sign
+                ny = y + dy
+                if 0 <= nx < w and 0 <= ny < h:
+                    channel[ny, nx] += err * weight
+    return channel
+
+
+def apply_diffuse(img, kernel, serpentine=False):
     arr = np.array(img, dtype=np.float32)
-    h, w = arr.shape[:2]
-    n = matrix.shape[0]
-    ty = (h + n - 1) // n
-    tx = (w + n - 1) // n
-    thresh = np.tile(matrix, (ty, tx))[:h, :w] * 255.0
     if arr.ndim == 3:
-        thresh = thresh[:, :, None]
-    out = (arr > thresh).astype(np.uint8) * 255
-    if arr.ndim == 3:
+        for ch in range(arr.shape[2]):
+            _diffuse_channel(arr[:, :, ch], kernel, serpentine)
+        out = (arr >= 127.5).astype(np.uint8) * 255
         return Image.fromarray(out, mode="RGB")
+    _diffuse_channel(arr, kernel, serpentine)
+    out = (arr >= 127.5).astype(np.uint8) * 255
     return Image.fromarray(out)
 
 
@@ -88,8 +135,11 @@ def main():
     parser.add_argument("-v", "--version", action="store_true")
     parser.add_argument("--input", type=Path)
     parser.add_argument("--output", type=Path)
-    parser.add_argument("--matrix", choices=["bayer2", "bayer4", "bayer8", "bayer16"],
-                        default="bayer4")
+    parser.add_argument("--algorithm",
+                        choices=["floyd", "atkinson", "jjn", "stucki",
+                                 "burkes", "sierra", "sierra_lite"],
+                        default="floyd")
+    parser.add_argument("--serpentine", action="store_true")
     parser.add_argument("--invert", action="store_true")
     parser.add_argument("--colorize", action="store_true")
     args = parser.parse_args()
@@ -121,8 +171,7 @@ def main():
     if not args.colorize:
         img = img.convert("L")
 
-    n = int(args.matrix[5:])
-    result = apply_ordered(img, bayer(n))
+    result = apply_diffuse(img, KERNELS[args.algorithm], serpentine=args.serpentine)
 
     try:
         result.save(args.output)
