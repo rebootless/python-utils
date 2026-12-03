@@ -118,4 +118,31 @@ def main():
         print("Error: --output is required")
         sys.exit(1)
 
-   
+    ext = args.output.suffix.lower()
+    if ext not in IMAGE_EXTS:
+        print(f"Error: unsupported output extension: {ext or '(none)'}")
+        sys.exit(1)
+    if args.cell < 2:
+        print("Error: --cell must be at least 2")
+        sys.exit(1)
+
+    try:
+        img = load_image(args.input)
+    except OSError as e:
+        sys.exit(f"error: cannot read input: {e}")
+
+    if args.algorithm == "am":
+        result = apply_tiled(img, am_threshold(args.cell))
+    elif args.algorithm == "lines":
+        result = apply_tiled(img, lines_threshold(args.cell))
+    else:  # fm
+        result = apply_fm(img)
+
+    try:
+        result.save(args.output)
+    except OSError as e:
+        sys.exit(f"error: cannot write output: {e}")
+
+
+if __name__ == "__main__":
+    main()
