@@ -28,24 +28,32 @@ Examples:
   python3 {name} --input photo.jpg --output photo.png
   python3 {name} --input photo.jpg --output photo.png --algorithm fm
   python3 {name} --input photo.jpg --output photo.png --algorithm lines
+  python3 {name} --input photo.jpg --output photo.png --colorize
 
 Options:
   -h, --help                 Show this help message
   -v, --version              Show version information
-  --input IMAGE              Source image file            (required)
-  --output OUTPUT            .png/.jpg/.webp/.bmp output  (required)
-  --algorithm ALGO           am|fm|lines                  [default: am]
-  --cell N                   Cell size for am and lines   [default: 8]
+  --input IMAGE              Source image file                      (required)
+  --output OUTPUT            .png/.jpg/.webp/.bmp output            (required)
+  --algorithm ALGO           am|fm|lines                            [default: am]
+  --cell N                   Cell size (>= 2)                       [default: 8]
+  --invert                   Invert the input before dithering
+  --colorize                 Dither each RGB channel independently
+                             NOTE: colour output is often noisy; monochrome usually gives a cleaner result
 """
 
 IMAGE_EXTS = {".png", ".jpg", ".jpeg", ".webp", ".bmp"}
 
 
-def load_image(path):
+def load_image(path, invert=False):
     with Image.open(path) as src:
         img = ImageOps.exif_transpose(src).convert("RGBA")
     background = Image.new("RGBA", img.size, "black")
-    return Image.alpha_composite(background, img).convert("L")
+    composed = Image.alpha_composite(background, img).convert("RGB")
+    if invert:
+        arr = np.array(composed, dtype=np.uint8)
+        composed = Image.fromarray(255 - arr, mode="RGB")
+    return composed
 
 
 def am_threshold(n):
@@ -63,7 +71,7 @@ def lines_threshold(n):
     return np.clip(t, 0.001, 0.999).astype(np.float32)
 
 
-def blue_noise(shape, seed=0):
+def blue_noise(shape, seed):
     rng = np.random.default_rng(seed)
     white = rng.random(shape).astype(np.float64)
     F = np.fft.fft2(white)
@@ -78,18 +86,30 @@ def blue_noise(shape, seed=0):
 
 def apply_tiled(img, matrix):
     arr = np.array(img, dtype=np.float32)
-    h, w = arr.shape
+    h, w = arr.shape[:2]
     n = matrix.shape[0]
     ty = (h + n - 1) // n
     tx = (w + n - 1) // n
     thresh = np.tile(matrix, (ty, tx))[:h, :w] * 255.0
+    if arr.ndim == 3:
+        thresh = thresh[:, :, None]
     out = (arr > thresh).astype(np.uint8) * 255
+    if arr.ndim == 3:
+        return Image.fromarray(out, mode="RGB")
     return Image.fromarray(out)
 
 
 def apply_fm(img):
     arr = np.array(img, dtype=np.float32)
-    thresh = blue_noise(arr.shape) * 254.999
+    if arr.ndim == 3:
+        h, w, c = arr.shape
+        out = np.zeros_like(arr, dtype=np.uint8)
+        for ch in range(c):
+            thresh = blue_noise((h, w), seed=ch) * 254.999
+            out[:, :, ch] = (arr[:, :, ch] > thresh).astype(np.uint8) * 255
+        return Image.fromarray(out, mode="RGB")
+    h, w = arr.shape
+    thresh = blue_noise((h, w), seed=0) * 254.999
     out = (arr > thresh).astype(np.uint8) * 255
     return Image.fromarray(out)
 
@@ -102,6 +122,8 @@ def main():
     parser.add_argument("--output", type=Path)
     parser.add_argument("--algorithm", choices=["am", "fm", "lines"], default="am")
     parser.add_argument("--cell", type=int, default=8)
+    parser.add_argument("--invert", action="store_true")
+    parser.add_argument("--colorize", action="store_true")
     args = parser.parse_args()
 
     if len(sys.argv) == 1 or args.help:
@@ -127,15 +149,18 @@ def main():
         sys.exit(1)
 
     try:
-        img = load_image(args.input)
+        img = load_image(args.input, invert=args.invert)
     except OSError as e:
         sys.exit(f"error: cannot read input: {e}")
+
+    if not args.colorize:
+        img = img.convert("L")
 
     if args.algorithm == "am":
         result = apply_tiled(img, am_threshold(args.cell))
     elif args.algorithm == "lines":
         result = apply_tiled(img, lines_threshold(args.cell))
-    else:  # fm
+    else:
         result = apply_fm(img)
 
     try:

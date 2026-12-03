@@ -36,12 +36,10 @@ Options:
   --input IMAGE              Source image file                                    (required)
   --output OUTPUT            .png/.jpg/.webp/.bmp output image                    (required)
   --algorithm ALGO           floyd|atkinson|jjn|stucki|burkes|sierra|sierra_lite  [default: floyd]
-  --serpentine               Alternate scan direction on every row; reduces
-                             worm artifacts typical of plain row-by-row scans
+  --serpentine               Alternate scan direction on every row; reduces worm artifacts typical of plain row-by-row scans
   --invert                   Invert the input before dithering
   --colorize                 Dither each RGB channel independently
-                             NOTE: colour output is often noisy; monochrome
-                             usually gives a cleaner result
+                             NOTE: colour output is often noisy; monochrome usually gives a cleaner result
 """
 
 IMAGE_EXTS = {".png", ".jpg", ".jpeg", ".webp", ".bmp"}
@@ -94,9 +92,7 @@ def load_image(path, invert=False):
 
 
 def _diffuse_channel(channel, kernel, serpentine):
-    # In-place error diffusion on a single 2D float array. The array ends up
-    # holding 0.0 / 255.0 in every pixel; the returned array is just for
-    # convenience.
+    # in-place error diffusion on a single 2D float array. The array ends up holding 0.0 / 255.0 in every pixel; the returned array is just for convenience
     h, w = channel.shape
     for y in range(h):
         rev = serpentine and (y & 1)
