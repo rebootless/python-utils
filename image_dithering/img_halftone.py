@@ -1,0 +1,121 @@
+#!/usr/bin/env python3
+
+# Convert an image using halftoning (AM dots, FM dots, lines)
+
+# Requirements:
+# sudo apt install python3-pil python3-numpy
+
+import argparse
+import os
+import sys
+from pathlib import Path
+
+try:
+    import numpy as np
+    from PIL import Image, ImageOps
+except ImportError:
+    sys.exit("error: numpy and Pillow are required (apt install python3-numpy python3-pil)")
+
+VERSION = "1.0.0"
+
+HELP = """
+Description: Apply halftoning.
+
+Usage:
+  {name} [OPTIONS] --input IMAGE --output OUTPUT
+
+Examples:
+  python3 {name} --input photo.jpg --output photo.png
+  python3 {name} --input photo.jpg --output photo.png --algorithm fm
+  python3 {name} --input photo.jpg --output photo.png --algorithm lines
+
+Options:
+  -h, --help                 Show this help message
+  -v, --version              Show version information
+  --input IMAGE              Source image file            (required)
+  --output OUTPUT            .png/.jpg/.webp/.bmp output  (required)
+  --algorithm ALGO           am|fm|lines                  [default: am]
+  --cell N                   Cell size for am and lines   [default: 8]
+"""
+
+IMAGE_EXTS = {".png", ".jpg", ".jpeg", ".webp", ".bmp"}
+
+
+def load_image(path):
+    with Image.open(path) as src:
+        img = ImageOps.exif_transpose(src).convert("RGBA")
+    background = Image.new("RGBA", img.size, "black")
+    return Image.alpha_composite(background, img).convert("L")
+
+
+def am_threshold(n):
+    # Circular dot growing from the cell center
+    y, x = np.mgrid[0:n, 0:n].astype(np.float32)
+    cy, cx = (n - 1) / 2.0, (n - 1) / 2.0
+    dist = np.sqrt((x - cx) ** 2 + (y - cy) ** 2)
+    return (dist / (dist.max() + 1e-6) * 0.999).astype(np.float32)
+
+
+def lines_threshold(n):
+    # Cosine wave along x; clipped so 0 and 255 stay pure
+    y, x = np.mgrid[0:n, 0:n].astype(np.float32)
+    t = 0.5 * (1.0 + np.cos(2.0 * np.pi * x / n))
+    return np.clip(t, 0.001, 0.999).astype(np.float32)
+
+
+def blue_noise(shape, seed=0):
+    rng = np.random.default_rng(seed)
+    white = rng.random(shape).astype(np.float64)
+    F = np.fft.fft2(white)
+    h, w = shape
+    fy = np.fft.fftfreq(h)[:, None]
+    fx = np.fft.fftfreq(w)[None, :]
+    r = np.sqrt(fx ** 2 + fy ** 2)
+    noise = np.real(np.fft.ifft2(F * r))
+    noise = (noise - noise.min()) / (noise.max() - noise.min())
+    return noise.astype(np.float32)
+
+
+def apply_tiled(img, matrix):
+    arr = np.array(img, dtype=np.float32)
+    h, w = arr.shape
+    n = matrix.shape[0]
+    ty = (h + n - 1) // n
+    tx = (w + n - 1) // n
+    thresh = np.tile(matrix, (ty, tx))[:h, :w] * 255.0
+    out = (arr > thresh).astype(np.uint8) * 255
+    return Image.fromarray(out)
+
+
+def apply_fm(img):
+    arr = np.array(img, dtype=np.float32)
+    thresh = blue_noise(arr.shape) * 254.999
+    out = (arr > thresh).astype(np.uint8) * 255
+    return Image.fromarray(out)
+
+
+def main():
+    parser = argparse.ArgumentParser(add_help=False)
+    parser.add_argument("-h", "--help", action="store_true")
+    parser.add_argument("-v", "--version", action="store_true")
+    parser.add_argument("--input", type=Path)
+    parser.add_argument("--output", type=Path)
+    parser.add_argument("--algorithm", choices=["am", "fm", "lines"], default="am")
+    parser.add_argument("--cell", type=int, default=8)
+    args = parser.parse_args()
+
+    if len(sys.argv) == 1 or args.help:
+        print(HELP.format(name=os.path.basename(sys.argv[0])))
+        sys.exit(0)
+    if args.version:
+        print(VERSION)
+        sys.exit(0)
+
+    if not args.input:
+        print("Error: --input is required")
+        sys.exit(1)
+    if not args.output:
+        print("Error: --output is required")
+        sys.exit(1)
+
+   

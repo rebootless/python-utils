@@ -18,8 +18,7 @@ except ImportError:
 VERSION = "1.0.0"
 
 HELP = """
-Description: Enlarge a PNG image by an integer factor using pixel replication
-(nearest neighbor). Each source pixel becomes an NxN block of identical pixels.
+Description: Enlarge a PNG image by nearest neighbor.
 
 Usage:
   {name} [OPTIONS] --input IMAGE.png --output OUTPUT.png
