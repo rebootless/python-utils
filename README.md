@@ -6,13 +6,14 @@ A collection of small command-line Python utilities for images and files.
 [![Python](https://img.shields.io/badge/Python-3.10%2B-3776AB?logo=python&logoColor=white)](https://www.python.org/)
 [![Pillow](https://img.shields.io/badge/Pillow-8CAAE6?logo=python&logoColor=white)](https://python-pillow.org/)
 [![NumPy](https://img.shields.io/badge/NumPy-013243?logo=numpy&logoColor=white)](https://numpy.org/)
+[![Matplotlib](https://img.shields.io/badge/Matplotlib-11557C?logo=python&logoColor=white)](https://matplotlib.org/)
 
 ## Requirements
 
 On Debian/Ubuntu:
 
 ```bash
-sudo apt install python3-pil python3-numpy fontconfig fonts-dejavu-core
+sudo apt install python3-pil python3-numpy python3-matplotlib python3-tk fontconfig fonts-dejavu-core
 ```
 
 Run any script with `--help` to see all options.
