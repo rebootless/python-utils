@@ -10,7 +10,6 @@
 #   sudo apt install python3-tk python3-pil.imagetk
 
 import argparse
-import math
 import os
 import sys
 from pathlib import Path
@@ -29,7 +28,6 @@ except ImportError:
 VERSION = "2.0.0"
 
 # Image spaces (based on the original Gallery of Babel)
-# Each space: width, height, channels, bits per channel, rounds, BLAKE3 context
 SPACES = {
     "high": {
         "w": 256, "h": 256, "c": 3, "bits": 8, "rounds": 8,
@@ -51,37 +49,30 @@ def _total_bits(space):
 
 
 def _feistel_round(right, round_num, context, out_bits):
-    # F(right, round, context) = BLAKE3-XOF(context || round || right).
-    # Encode round number as 8 bytes little-endian, right half as bytes.
     data = context + round_num.to_bytes(8, "little") + right
-    # BLAKE3 XOF: digest(length=...) returns arbitrary-length output.
-    digest = blake3.blake3(data).digest(length=(out_bits + 7) // 8)
-    return digest
+    return blake3.blake3(data).digest(length=(out_bits + 7) // 8)
 
 
 def _feistel_encrypt(block, context, rounds):
-    # Feistel network (encryption). block is a bytes object of even length.
     half = len(block) // 2
     left = block[:half]
     right = block[half:]
-    out_bits = half * 8  # length of F output in bits
+    out_bits = half * 8
     for r in range(rounds):
         f = _feistel_round(right, r, context, out_bits)
         new_left = right
-        # XOR left with f (only the needed number of bytes)
         new_right = bytes(a ^ b for a, b in zip(left, f))
         left, right = new_left, new_right
     return left + right
 
 
 def _feistel_decrypt(block, context, rounds):
-    # Inverse Feistel network. Same structure, reverse round order.
     half = len(block) // 2
     left = block[:half]
     right = block[half:]
     out_bits = half * 8
     for r in range(rounds - 1, -1, -1):
-        f = _feistel_round(left, r, context, out_bits)  # note: left here is previous right
+        f = _feistel_round(left, r, context, out_bits)
         new_right = left
         new_left = bytes(a ^ b for a, b in zip(right, f))
         left, right = new_left, new_right
@@ -89,30 +80,24 @@ def _feistel_decrypt(block, context, rounds):
 
 
 def decode(index, mode):
-    # index (int) -> numpy array (image).
     space = SPACES[mode]
     total_bits = _total_bits(space)
     total_bytes = (total_bits + 7) // 8
 
-    # Convert index to big-endian byte string of exactly total_bytes.
     if index < 0:
         index = 0
-    index &= (1 << total_bits) - 1  # wrap to valid range
+    index &= (1 << total_bits) - 1
     block = index.to_bytes(total_bytes, "big")
 
-    # Feistel encrypt.
     block = _feistel_encrypt(block, space["context"], space["rounds"])
 
-    # Convert bytes to bits, then to pixel values.
     bits = np.unpackbits(np.frombuffer(block, dtype=np.uint8))
-    bits = bits[:total_bits]  # trim padding
-    # Group bits according to bits-per-channel.
+    bits = bits[:total_bits]
     bpc = space["bits"]
     if bpc == 8:
         values = np.packbits(bits).tobytes()
         arr = np.frombuffer(values, dtype=np.uint8)
     else:
-        # bits-per-channel < 8: pack bits into values
         n_values = total_bits // bpc
         bits = bits[:n_values * bpc].reshape(-1, bpc)
         weights = (1 << np.arange(bpc - 1, -1, -1, dtype=np.uint8))
@@ -123,7 +108,6 @@ def decode(index, mode):
 
 
 def encode(arr, mode):
-    # numpy array (image) -> index (int).
     space = SPACES[mode]
     total_bits = _total_bits(space)
     total_bytes = (total_bits + 7) // 8
@@ -133,15 +117,12 @@ def encode(arr, mode):
     if bpc == 8:
         block = flat.tobytes()
     else:
-        # Convert each value to bpc bits (big-endian).
         bits = np.unpackbits(flat.astype(np.uint8)[:, None])[:, -bpc:].reshape(-1)
         block = np.packbits(bits).tobytes()
 
-    # Pad to total_bytes.
     if len(block) < total_bytes:
         block += b"\x00" * (total_bytes - len(block))
 
-    # Feistel decrypt.
     block = _feistel_decrypt(block, space["context"], space["rounds"])
     return int.from_bytes(block, "big")
 
@@ -175,7 +156,10 @@ def run_gui(initial_mode="grayscale", initial_index=0):
             self.mode = initial_mode
             self.index = initial_index
             self.space = SPACES[initial_mode]
-            self.page_size = 8 * 6  # 8x6 grid
+            self.page_size = 8 * 6
+            self._updating_slider = False
+            self._slider_after_id = None
+            self._gallery_page = None
 
             # --- Top panel ---
             top = ttk.Frame(root, padding=8)
@@ -190,7 +174,7 @@ def run_gui(initial_mode="grayscale", initial_index=0):
             self.mode_combo.bind("<<ComboboxSelected>>", self._on_mode_change)
 
             ttk.Label(top, text="Index:").pack(side="left")
-            self.index_var = tk.StringVar(value=str(initial_index))
+            self.index_var = tk.StringVar(value=self._format_index(initial_index))
             self.index_entry = ttk.Entry(top, textvariable=self.index_var, width=40)
             self.index_entry.pack(side="left", padx=(2, 4))
             self.index_entry.bind("<Return>", self._on_index_entry)
@@ -202,13 +186,16 @@ def run_gui(initial_mode="grayscale", initial_index=0):
             ttk.Button(top, text="Copy address", command=self._copy_address).pack(side="left", padx=2)
             ttk.Button(top, text="Save PNG", command=self._save).pack(side="left", padx=2)
 
-            # --- Slider (integer, no float) ---
+            # --- Slider: local offset within current page (0..page_size-1) ---
             self.slider_frame = ttk.Frame(root, padding=(8, 0))
             self.slider_frame.pack(side="top", fill="x")
             self.slider = ttk.Scale(
-                self.slider_frame, from_=0, to=1000, orient="horizontal",
-                command=self._on_slider)
+                self.slider_frame, from_=0, to=self.page_size - 1,
+                orient="horizontal")
             self.slider.pack(fill="x", expand=True)
+            # Bind the callback AFTER construction so initial value setup
+            # does not fire it.
+            self.slider.configure(command=self._on_slider)
             self.slider_label = ttk.Label(self.slider_frame, text="")
             self.slider_label.pack(side="bottom", anchor="w")
 
@@ -226,52 +213,102 @@ def run_gui(initial_mode="grayscale", initial_index=0):
             self.status = ttk.Label(root, text="", anchor="w")
             self.status.pack(side="bottom", fill="x", padx=8, pady=(0, 8))
 
-            self._update_slider_range()
+            # Force layout so winfo_width() returns real sizes before first render.
+            root.update_idletasks()
             self._show_current()
 
-        def _update_slider_range(self):
-            total = 1 << _total_bits(self.space)
-            self.slider.config(to=min(total - 1, 10**18))
-            self.slider.set(0)
+        # --- Slider helpers ---
+        def _set_slider_silent(self, value):
+            # ttk.Scale.set() triggers the command callback; guard prevents
+            # re-entering _on_slider -> _show_current -> slider.set -> ...
+            self._updating_slider = True
+            try:
+                self.slider.set(value)
+            finally:
+                self._updating_slider = False
+
+        def _cancel_slider_debounce(self):
+            if self._slider_after_id is not None:
+                try:
+                    self.root.after_cancel(self._slider_after_id)
+                except tk.TclError:
+                    pass
+                self._slider_after_id = None
 
         def _on_slider(self, val):
-            offset = int(float(val))
+            if self._updating_slider:
+                return
+            offset = int(round(float(val)))
+            offset = max(0, min(offset, self.page_size - 1))
             base = self.index - (self.index % self.page_size)
             self.index = base + offset
+            self._cancel_slider_debounce()
+            self._slider_after_id = self.root.after(80, self._commit_slider)
+
+        def _commit_slider(self):
+            self._slider_after_id = None
             self._show_current()
 
+        # --- Address formatting / parsing ---
+        def _format_index(self, idx):
+            s = str(idx)
+            if len(s) > 30:
+                return f"0x{idx:x}"
+            return s
+
+        def _parse_index(self, s):
+            s = s.strip()
+            if not s:
+                raise ValueError("empty")
+            low = s.lower()
+            if low.startswith("0x"):
+                return int(s, 16)
+            return int(s, 10)
+
+        # --- Navigation ---
         def _on_index_entry(self, event=None):
             try:
-                self.index = int(self.index_var.get())
+                v = self._parse_index(self.index_var.get())
             except ValueError:
-                self.status.config(text="Error: index must be an integer")
+                self.status.config(text="Error: index must be decimal or 0x hex")
                 return
+            if v < 0:
+                self.status.config(text="Error: index must be non-negative")
+                return
+            self.index = v
+            self._cancel_slider_debounce()
             self._show_current()
 
         def _on_mode_change(self, event=None):
             self.mode = self.mode_var.get()
             self.space = SPACES[self.mode]
             self.index = 0
-            self._update_slider_range()
+            self._gallery_page = None
+            self._cancel_slider_debounce()
             self._show_current()
 
         def _prev(self):
             self.index = max(0, self.index - self.page_size)
+            self._cancel_slider_debounce()
             self._show_current()
 
         def _next(self):
             self.index += self.page_size
+            self._cancel_slider_debounce()
             self._show_current()
 
         def _copy_address(self):
             self.root.clipboard_clear()
-            self.root.clipboard_append(str(self.index))
-            self.status.config(text=f"Copied address {self.index}")
+            self.root.clipboard_append(self._format_index(self.index))
+            self.status.config(text=f"Copied address {self._format_index(self.index)}")
 
+        # --- Rendering ---
         def _show_current(self):
-            self.index_var.set(str(self.index))
-            self.slider.set(self.index % self.page_size)
-            self.slider_label.config(text=f"offset within page: {self.index % self.page_size}")
+            self._cancel_slider_debounce()
+            self._set_slider_silent(self.index % self.page_size)
+            self.index_var.set(self._format_index(self.index))
+            self.slider_label.config(
+                text=f"offset within page: {self.index % self.page_size}")
 
             if self.gallery_frame is not None:
                 self._show_gallery()
@@ -288,32 +325,40 @@ def run_gui(initial_mode="grayscale", initial_index=0):
                 self._photo = ImageTk.PhotoImage(img)
                 self.image_label.config(image=self._photo, text="")
 
-            self.status.config(text=f"{self.mode}  index {self.index}")
+            self.status.config(text=f"{self.mode}  index {self._format_index(self.index)}")
 
         def _toggle_gallery(self):
             if self.gallery_frame is not None:
                 self.gallery_frame.destroy()
                 self.gallery_frame = None
                 self.image_label.pack(expand=True, fill="both")
+                self._show_current()
             else:
                 self.image_label.pack_forget()
                 self.gallery_frame = ttk.Frame(self.content)
                 self.gallery_frame.pack(expand=True, fill="both")
+                self._gallery_page = None  # force regenerate
                 self._show_gallery()
 
         def _show_gallery(self):
+            base = self.index - (self.index % self.page_size)
+            page_key = (self.mode, base)
+            if self._gallery_page == page_key:
+                return  # this page already rendered
+
+            self._gallery_page = page_key
             for b in self.gallery_buttons:
                 b.destroy()
             self.gallery_buttons.clear()
 
-            base = self.index - (self.index % self.page_size)
             cols, rows = 8, 6
             for r in range(rows):
                 for c in range(cols):
                     idx = base + r * cols + c
                     arr = decode(idx, self.mode)
                     img = to_image(arr, self.mode)
-                    thumb = img.resize((64, 64), getattr(Image, "Resampling", Image).NEAREST)
+                    thumb = img.resize(
+                        (64, 64), getattr(Image, "Resampling", Image).NEAREST)
                     photo = ImageTk.PhotoImage(thumb)
                     btn = ttk.Button(
                         self.gallery_frame, image=photo,
@@ -326,7 +371,9 @@ def run_gui(initial_mode="grayscale", initial_index=0):
             self.index = idx
             self.gallery_frame.destroy()
             self.gallery_frame = None
+            self._gallery_page = None
             self.image_label.pack(expand=True, fill="both")
+            self._cancel_slider_debounce()
             self._show_current()
 
         def _save(self):
@@ -334,7 +381,7 @@ def run_gui(initial_mode="grayscale", initial_index=0):
             img = to_image(arr, self.mode)
             path = filedialog.asksaveasfilename(
                 defaultextension=".png", filetypes=[("PNG", "*.png")],
-                initialfile=f"babel_{self.mode}_{self.index}.png")
+                initialfile=f"babel_{self.mode}_{self._format_index(self.index)}.png")
             if not path:
                 return
             try:
