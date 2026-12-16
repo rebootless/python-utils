@@ -13,7 +13,13 @@ A collection of small command-line Python utilities for images and files.
 On Debian/Ubuntu:
 
 ```bash
-sudo apt install python3-pil python3-numpy python3-matplotlib python3-tk fontconfig fonts-dejavu-core
+sudo apt install python3-pil python3-numpy python3-matplotlib python3-tk python3-pil.imagetk fontconfig fonts-dejavu-core
+```
+
+Or with pip:
+
+```bash
+pip install -r requirements.txt
 ```
 
 Run any script with `--help` to see all options.
