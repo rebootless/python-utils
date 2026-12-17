@@ -24,7 +24,7 @@ pip install --upgrade pip
 
 pip install -r requirements.txt
 
-python {name} --help
+python {name} [OPTIONS]
 ```
 
 Run any script with `--help` to see all options.
