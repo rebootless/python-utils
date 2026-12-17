@@ -3,7 +3,7 @@
 # Convert an image to a dotted image
 
 # Requirements:
-# sudo apt install python3-pil
+# pip install Pillow
 
 import argparse
 import os
@@ -13,7 +13,7 @@ from pathlib import Path
 try:
     from PIL import Image, ImageDraw, ImageOps
 except ImportError:
-    sys.exit("error: Pillow is required (apt install python3-pil)")
+    sys.exit("error: Pillow is required (pip install Pillow)")
 
 VERSION = "1.0.0"
 

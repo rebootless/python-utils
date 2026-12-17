@@ -3,7 +3,8 @@
 # File entropy visualizer: Shannon entropy per block shown as a heatmap
 
 # Requirements:
-# sudo apt install python3-numpy python3-matplotlib python3-tk
+# pip install numpy matplotlib
+# sudo apt install python3-tk
 
 import argparse
 import math
@@ -16,7 +17,7 @@ try:
     import matplotlib
     from matplotlib.ticker import FuncFormatter, MaxNLocator
 except ImportError:
-    sys.exit("error: numpy and matplotlib are required (apt install python3-numpy python3-matplotlib)")
+    sys.exit("error: numpy and matplotlib are required (pip install numpy matplotlib)")
 
 VERSION = "1.0.0"
 

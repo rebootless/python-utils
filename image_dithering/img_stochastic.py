@@ -3,7 +3,7 @@
 # Convert an image using stochastic (random, Gaussian, blue noise) dithering
 
 # Requirements:
-# sudo apt install python3-pil python3-numpy
+# pip install Pillow numpy
 
 import argparse
 import os
@@ -14,7 +14,7 @@ try:
     import numpy as np
     from PIL import Image, ImageOps
 except ImportError:
-    sys.exit("error: numpy and Pillow are required (apt install python3-numpy python3-pil)")
+    sys.exit("error: numpy and Pillow are required (pip install numpy Pillow)")
 
 VERSION = "1.0.0"
 

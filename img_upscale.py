@@ -3,7 +3,7 @@
 # Enlarge a PNG image by an integer factor using pixel replication
 
 # Requirements:
-# sudo apt install python3-pil
+# pip install Pillow
 
 import argparse
 import os
@@ -13,7 +13,7 @@ from pathlib import Path
 try:
     from PIL import Image
 except ImportError:
-    sys.exit("error: Pillow is required (apt install python3-pil)")
+    sys.exit("error: Pillow is required (pip install Pillow)")
 
 VERSION = "1.0.0"
 

@@ -5,7 +5,7 @@
 # decode(index) -> image, encode(image) -> index.
 
 # Requirements:
-# sudo apt install python3-numpy python3-pil python3-blake3
+# pip install numpy Pillow blake3
 # optional (--gui):
 #   sudo apt install python3-tk python3-pil.imagetk
 
@@ -18,12 +18,12 @@ try:
     import numpy as np
     from PIL import Image
 except ImportError:
-    sys.exit("error: numpy and Pillow are required (apt install python3-numpy python3-pil)")
+    sys.exit("error: numpy and Pillow are required (pip install numpy Pillow)")
 
 try:
     import blake3
 except ImportError:
-    sys.exit("error: blake3 is required (apt install python3-blake3)")
+    sys.exit("error: blake3 is required (pip install blake3)")
 
 VERSION = "2.0.0"
 

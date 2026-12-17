@@ -3,7 +3,8 @@
 # Convert an image to ASCII text or an ASCII wallpaper
 
 # Requirements:
-# sudo apt install python3-pil fontconfig fonts-dejavu-core
+# pip install Pillow
+# sudo apt install fontconfig fonts-dejavu-core
 
 import argparse
 import os
@@ -15,7 +16,7 @@ from pathlib import Path
 try:
     from PIL import Image, ImageDraw, ImageFont, ImageOps
 except ImportError:
-    sys.exit("error: Pillow is required (apt install python3-pil)")
+    sys.exit("error: Pillow is required (pip install Pillow)")
 
 VERSION = "1.0.0"
 
