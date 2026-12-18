@@ -4,6 +4,8 @@ A CLI utility for processing author post URLs from popular booru sites (reactor.
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
 [![Python](https://img.shields.io/badge/Python-3.10%2B-3776AB?logo=python&logoColor=white)](https://www.python.org/)
+![Requests](https://img.shields.io/badge/Requests-2.32%2B-3776AB?logo=python&logoColor=white)
+![tqdm](https://img.shields.io/badge/tqdm-4.66%2B-FFC107?logo=python&logoColor=black)
 
 ## Features
 
