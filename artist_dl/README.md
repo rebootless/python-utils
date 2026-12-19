@@ -1,4 +1,4 @@
-# Artist-DL
+# Artist Downloader
 
 A CLI utility for processing author post URLs from popular booru sites (reactor.cc, yande.re, konachan.com, e621.net, rule34.xxx).
 
@@ -35,12 +35,6 @@ A CLI utility for processing author post URLs from popular booru sites (reactor.
 4. rule34.xxx  
 5. konachan.com  
 
-## Installation
-
-```bash
-git clone https://github.com/rebootless/artist-dl && cd cd artist-dl && pip install -r requirements.txt
-```
-
 ### Requirements
 
 ```
@@ -53,16 +47,16 @@ tqdm>=4.66.0 (optional)
 ### Syntax
 
 ```bash
-python3 artist-dl.py [OPTIONS] URL [URL...]
+python3 artist_dl.py [OPTIONS] URL [URL...]
 ```
 
 ### Examples
 
 ```bash
-python3 artist-dl.py https://reactor.cc/tag/artist
-python3 artist-dl.py URL1 URL2 URL3...
-python3 artist-dl.py -i input_urls.txt
-python3 artist-dl.py -i input_urls.txt -o output_links.txt -f failed_links.txt -l run.log
+python3 artist_dl.py https://reactor.cc/tag/artist
+python3 artist_dl.py URL1 URL2 URL3...
+python3 artist_dl.py -i input_urls.txt
+python3 artist_dl.py -i input_urls.txt -o output_links.txt -f failed_links.txt -l run.log
 ```
 
 ## Options
