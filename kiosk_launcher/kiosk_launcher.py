@@ -133,8 +133,9 @@ def make_icon(icon):
     fallback = QIcon.fromTheme("application-x-executable")
     if not icon:
         return fallback
-    if icon.startswith("/"):
-        return QIcon(icon)
+    if icon.startswith(("/", "~")):
+        icon = os.path.expanduser(icon)
+        return QIcon(icon) if os.path.isfile(icon) else fallback
     return QIcon.fromTheme(icon, fallback)
 
 

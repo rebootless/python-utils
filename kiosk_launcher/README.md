@@ -14,6 +14,12 @@ Fullscreen application launcher for a single KDE Plasma user.
 The kiosk user sees tiles for the applications you list. 
 Applications are given as a `.desktop` file from the standard application menu or as a path to an executable.
 
+> [!IMPORTANT]
+> The launcher does not replace the desktop, it only covers it. Before using it as a kiosk:
+> - **Remove the KDE panel** (right click, Edit Mode, Remove Panel).
+> - **Disable the screen edges and hot corners.** Moving the cursor to the top left corner opens KDE's window overview, an alternative to Alt+Tab. In System Settings, Workspace Behavior, Screen Edges, set every edge and corner to "No Action".
+> - Alt+Tab is handled by `kiosk_shortcuts`, not by KDE: KDE's own switcher can close windows, including the launcher. See Blocked Shortcuts.
+
 ## Requirements
 
 - Debian 13, KDE Plasma 6, X11 session
@@ -108,15 +114,16 @@ desktop = "org.vinegarhq.Vinegar.desktop"
 
 # AppImage (placeholder): skipped until the file exists and is executable
 [[app]]
-exec = "~/Applications/PolyMC.AppImage"
+exec = "~/Applications/PolyMC-Linux-amd64-8.1.AppImage"
 name = "PolyMC"
+icon = "~/Applications/PolyMC.png"
 ```
 
 | Key | Description |
 |-----|-------------|
 | `desktop` | file name or full path of a `.desktop` file. A bare name is looked up in `$XDG_DATA_HOME/applications` and `$XDG_DATA_DIRS` (covers `/usr/share/applications`); Flatpak exports (user and system) are always searched too. Name, icon and command come from the file; `%U`, `%f` and similar codes are dropped |
 | `exec` | command line, split like a shell would; a leading `~` is expanded |
-| `name`, `icon` | override the label and the icon; `icon` is a theme icon name or an image path |
+| `name`, `icon` | override the label and the icon for any `[[app]]` or `[[power]]`; `icon` is a theme icon name or a path to an image (`~` is expanded; a missing file falls back to the default icon) |
 | `confirm` | `true` asks Yes/No before running the entry (works for `[[app]]` and `[[power]]`) |
 | `exit_shortcut` | closes the launcher; `""` disables it |
 | `audio` | `false` hides the audio controls |
@@ -145,7 +152,7 @@ ls ~/.local/share/flatpak/exports/share/applications/ /var/lib/flatpak/exports/s
 ```
 ok    Firefox ESR: firefox-esr
 ok    audio: pactl
-skip  app #7: command not found: /home/kiosk/Applications/PolyMC.AppImage
+skip  app #6: command not found: /home/kiosk/Applications/PolyMC-Linux-amd64-8.1.AppImage
 ```
 
 The exit code is `0` only when every entry is usable.
@@ -169,8 +176,11 @@ Picking a device makes it the default and moves the running streams to it. Monit
 | Alt+F2, Alt+F3, Alt+F4, Alt+Space | X11 key grab |
 | Ctrl+Alt+T, Ctrl+Esc | X11 key grab |
 | Win+letter, also with any mix of Shift, Ctrl and Alt | X11 key grab |
+| Alt+Tab, Alt+Shift+Tab | X11 key grab, replaced by a built-in switcher (see below) |
 
-Not blocked: Alt+Tab, Ctrl+Alt+Del. While the Win key is held, every other key is swallowed too (X11 keeps the grab until Win is released), so all Win+key combinations are dead, not only Win+letters.
+Not blocked: Ctrl+Alt+Del. While the Win key is held, every other key is swallowed too (X11 keeps the grab until Win is released), so all Win+key combinations are dead, not only Win+letters.
+
+**Alt+Tab.** KDE's switcher can close windows, so it is replaced. The same process activates the next window (Alt+Shift+Tab: the previous one) in most-recently-used order through the window manager's standard `_NET_ACTIVE_WINDOW` request. There is no popup: the window changes at once, and while Alt is held, repeated Tab walks further back in the list. Docks and windows hidden from the taskbar are skipped.
 
 A small background process grabs the combinations on the X11 root window and drops them, so neither KWin nor KDE's shortcut daemon sees them. This works for any KDE action bound to those keys, without knowing the action names. It also works with Caps Lock and Num Lock on.
 

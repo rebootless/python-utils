@@ -18,8 +18,8 @@ notes = ["Alt+Tab: switch windows", "Ctrl+Alt+Del: power management"]
 # "exec": a plain command line; "name" and "icon" are optional.
 
 # APT
-[[app]]
-desktop = "firefox-esr.desktop"
+# [[app]]
+# desktop = "firefox-esr.desktop"
 
 # Flathub: the .desktop file name is the app ID plus ".desktop"
 [[app]]
@@ -39,8 +39,9 @@ desktop = "org.vinegarhq.Vinegar.desktop"
 
 # AppImage (placeholder): skipped until the file exists and is executable
 [[app]]
-exec = "~/Applications/PolyMC.AppImage"
+exec = "~/Applications/PolyMC-Linux-amd64-8.1.AppImage"
 name = "PolyMC"
+icon = "~/Applications/PolyMC.png"
 
 # --- Power buttons --------------------------------------------------------
 # Shown in the bottom bar. "confirm = true" asks before running the command.

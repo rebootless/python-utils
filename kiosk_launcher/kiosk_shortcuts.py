@@ -3,6 +3,10 @@
 # Block the keyboard shortcuts that let a kiosk user leave the launcher.
 # Run as the kiosk user, without sudo.
 #
+# Alt+Tab and Alt+Shift+Tab are grabbed too and handled here: the daemon activates the next or
+# previous window itself (EWMH _NET_ACTIVE_WINDOW), so KDE's switcher, which can close windows,
+# never appears.
+#
 # The combinations are grabbed on the X11 root window before KDE starts, so KWin and the
 # shortcut daemon never see them. The Win key on its own is cleared in kwinrc.
 
@@ -10,6 +14,7 @@ import argparse
 import itertools
 import json
 import os
+import select
 import shlex
 import shutil
 import signal
@@ -30,6 +35,8 @@ GRABS = [
     (("alt",), "F3"),
     (("alt",), "F4"),
     (("alt",), "space"),
+    (("alt",), "Tab"),
+    (("alt", "shift"), "Tab"),
     (("ctrl", "alt"), "t"),
     (("ctrl",), "Escape"),
 ]
@@ -63,6 +70,36 @@ def running():
     except (OSError, ValueError):
         return None
     return pid
+
+
+def switchable(d, win):
+    # Windows Alt+Tab may go to: normal clients that are not on skip-taskbar and are not docks
+    try:
+        state = win.get_full_property(d.intern_atom("_NET_WM_STATE"), 0)
+        kinds = win.get_full_property(d.intern_atom("_NET_WM_WINDOW_TYPE"), 0)
+    except Exception:
+        return False
+    if state and d.intern_atom("_NET_WM_STATE_SKIP_TASKBAR") in state.value:
+        return False
+    bad = {d.intern_atom("_NET_WM_WINDOW_TYPE_DOCK"), d.intern_atom("_NET_WM_WINDOW_TYPE_DESKTOP")}
+    return not (kinds and bad & set(kinds.value))
+
+
+def windows_by_recency(d, root):
+    # Most recently used first, from the window manager's stacking order
+    prop = root.get_full_property(d.intern_atom("_NET_CLIENT_LIST_STACKING"), 0)
+    if not prop:
+        return []
+    found = [d.create_resource_object("window", w) for w in reversed(list(prop.value))]
+    return [w for w in found if switchable(d, w)]
+
+
+def activate(d, root, win):
+    from Xlib import X, protocol
+    event = protocol.event.ClientMessage(
+        window=win, client_type=d.intern_atom("_NET_ACTIVE_WINDOW"), data=(32, [2, X.CurrentTime, 0, 0, 0]))
+    root.send_event(event, event_mask=X.SubstructureRedirectMask | X.SubstructureNotifyMask)
+    d.flush()
 
 
 def serve():
@@ -104,9 +141,23 @@ def serve():
     os.dup2(devnull, 1)
     os.dup2(devnull, 2)
     signal.signal(signal.SIGTERM, lambda *_: sys.exit(0))
+    tab = d.keysym_to_keycode(XK.string_to_keysym("Tab"))
+    order, index = [], 0  # the window order and position of the Alt+Tab sequence in progress
     try:
         while True:
-            d.next_event()  # the grabbed keys arrive here and are dropped
+            while d.pending_events():
+                ev = d.next_event()
+                if ev.type != X.KeyPress or ev.detail != tab:
+                    continue  # the other grabbed keys are dropped
+                if not order:
+                    order, index = windows_by_recency(d, root), 0
+                if len(order) > 1:
+                    step = -1 if ev.state & X.ShiftMask else 1
+                    index = (index + step) % len(order)
+                    activate(d, root, order[index])
+            if order and not root.query_pointer().mask & X.Mod1Mask:
+                order = []  # Alt was released: the next Alt+Tab starts a new sequence
+            select.select([d.fileno()], [], [], 0.05 if order else None)
     except Exception:  # the X server is gone
         pass
     finally:
