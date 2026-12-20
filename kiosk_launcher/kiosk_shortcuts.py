@@ -20,7 +20,7 @@ from pathlib import Path
 
 PIDFILE = Path(os.environ.get("XDG_RUNTIME_DIR") or "/tmp") / f"kiosk_shortcuts-{os.getuid()}.pid"
 
-# Win key on its own: kwinrc [ModifierOnlyShortcuts] Meta
+# Win key on its own (also grabbed below, this is the second layer): kwinrc [ModifierOnlyShortcuts] Meta
 WIN_KEY_BLOCKED = ""
 WIN_KEY_STOCK = "org.kde.plasmashell,/PlasmaShell,org.kde.PlasmaShell,activateLauncherMenu"
 
@@ -33,6 +33,11 @@ GRABS = [
     (("ctrl", "alt"), "t"),
     (("ctrl",), "Escape"),
 ]
+# The Win key itself, alone and with any mix of Shift, Ctrl and Alt held
+GRABS += [(extra, key)
+          for key in ("Super_L", "Super_R")
+          for n in range(4)
+          for extra in itertools.combinations(("shift", "ctrl", "alt"), n)]
 # Win+letter, alone and with any mix of Shift, Ctrl and Alt
 GRABS += [(("super", *extra), letter)
           for letter in string.ascii_lowercase
@@ -46,7 +51,7 @@ def die(msg):
 
 
 def name(mods, key):
-    return "+".join([m.capitalize() for m in mods] + [key.upper() if len(key) == 1 else key.capitalize()])
+    return "+".join([m.capitalize() for m in mods] + [key.upper() if len(key) == 1 else key[0].upper() + key[1:]])
 
 
 def running():
@@ -144,7 +149,7 @@ def win_key(tool, value, dry_run):
 
 def main():
     ap = argparse.ArgumentParser(
-        description="Block or restore the shortcuts Win, Win+letters, Alt+F2, Alt+F3, Alt+F4, Alt+Space, "
+        description="Block or restore the Win key, Win+letters, Alt+F2, Alt+F3, Alt+F4, Alt+Space, "
                     "Ctrl+Alt+T and Ctrl+Esc. Run it as the kiosk user, without sudo.")
     mode = ap.add_mutually_exclusive_group(required=True)
     mode.add_argument("--block", action="store_true", help="block the shortcuts")

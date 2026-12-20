@@ -1,7 +1,7 @@
 # Kiosk-Launcher
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
-[![Python](https://img.shields.io/badge/Python-3.10%2B-3776AB?logo=python&logoColor=white)](https://www.python.org/)
+[![Python](https://img.shields.io/badge/Python-3.11%2B-3776AB?logo=python&logoColor=white)](https://www.python.org/)
 [![python3-pyqt6](https://img.shields.io/badge/apt-python3--pyqt6-41CD52?logo=qt&logoColor=white)](https://packages.debian.org/trixie/python3-pyqt6)
 [![python3-xlib](https://img.shields.io/badge/apt-python3--xlib-3776AB?logo=python&logoColor=white)](https://packages.debian.org/trixie/python3-xlib)
 [![libkf6config-bin](https://img.shields.io/badge/apt-libkf6config--bin-1D99F3?logo=kde&logoColor=white)](https://packages.debian.org/trixie/libkf6config-bin)
@@ -17,7 +17,7 @@ Applications are given as a `.desktop` file from the standard application menu o
 ## Requirements
 
 - Debian 13, KDE Plasma 6, X11 session
-- Python 3.10+
+- Python 3.11+
 - `python3-pyqt6`
 - `python3-xlib`
 - `libkf6config-bin` (`kwriteconfig6`)
@@ -165,12 +165,12 @@ Picking a device makes it the default and moves the running streams to it. Monit
 
 | Shortcut | Blocked by |
 |----------|------------|
-| Win (alone) | `kwinrc`, `[ModifierOnlyShortcuts] Meta` emptied |
+| Win (alone, left and right) | X11 key grab, plus `kwinrc` `[ModifierOnlyShortcuts] Meta` emptied |
 | Alt+F2, Alt+F3, Alt+F4, Alt+Space | X11 key grab |
 | Ctrl+Alt+T, Ctrl+Esc | X11 key grab |
 | Win+letter, also with any mix of Shift, Ctrl and Alt | X11 key grab |
 
-Not blocked: Alt+Tab, Ctrl+Alt+Del, Win+digits, Win+arrows, Win+Tab.
+Not blocked: Alt+Tab, Ctrl+Alt+Del. While the Win key is held, every other key is swallowed too (X11 keeps the grab until Win is released), so all Win+key combinations are dead, not only Win+letters.
 
 A small background process grabs the combinations on the X11 root window and drops them, so neither KWin nor KDE's shortcut daemon sees them. This works for any KDE action bound to those keys, without knowing the action names. It also works with Caps Lock and Num Lock on.
 
