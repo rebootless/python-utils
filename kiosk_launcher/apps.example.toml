@@ -1,0 +1,34 @@
+# Kiosk Launcher: application list
+# Lives in ~/.config/kiosk_launcher/apps.toml of the kiosk user.
+# Entries whose program is not installed are skipped.
+
+# Shortcut that closes the launcher. Use "" to disable it.
+# Top-level keys must stay above the first [[app]].
+exit_shortcut = "Ctrl+Alt+Q"
+
+# An entry of the standard application menu: file name or full path of its
+# .desktop file. Name, icon and command are read from that file.
+[[app]]
+desktop = "firefox-esr.desktop"
+
+[[app]]
+desktop = "/usr/share/applications/org.kde.dolphin.desktop"
+
+# Flatpak applications (Flathub): the .desktop file name of the app ID.
+[[app]]
+desktop = "com.valvesoftware.Steam.desktop"
+
+[[app]]
+desktop = "com.discordapp.Discord.desktop"
+
+# A menu entry with its own label.
+[[app]]
+desktop = "org.kde.kate.desktop"
+name = "Editor"
+
+# A plain executable with arguments. "name" and "icon" are optional;
+# "icon" is a theme icon name or a path to an image.
+[[app]]
+exec = "/usr/bin/vlc --fullscreen"
+name = "Video"
+icon = "vlc"

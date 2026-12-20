@@ -42,6 +42,16 @@ requests>=2.33.0
 tqdm>=4.66.0 (optional)
 ```
 
+```bash
+python3 -m venv .venv
+
+source .venv/bin/activate
+
+pip install --upgrade pip
+
+pip install -r requirements.txt
+```
+
 ## Usage
 
 ### Syntax
