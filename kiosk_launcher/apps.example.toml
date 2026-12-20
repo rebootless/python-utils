@@ -6,29 +6,80 @@
 # Top-level keys must stay above the first [[app]].
 exit_shortcut = "Ctrl+Alt+Q"
 
-# An entry of the standard application menu: file name or full path of its
-# .desktop file. Name, icon and command are read from that file.
+# Volume sliders and input/output device pickers (needs pactl).
+audio = true
+
+# Hints in the bottom right corner. Use [] to hide them.
+notes = ["Alt+Tab: switch windows", "Ctrl+Alt+Del: power management"]
+
+# --- Applications ---------------------------------------------------------
+# "desktop": file name or full path of a .desktop file. Name, icon and command
+# are read from it. "name" and "icon" override them.
+# "exec": a plain command line; "name" and "icon" are optional.
+
+# APT
 [[app]]
 desktop = "firefox-esr.desktop"
 
-[[app]]
-desktop = "/usr/share/applications/org.kde.dolphin.desktop"
-
-# Flatpak applications (Flathub): the .desktop file name of the app ID.
+# Flathub: the .desktop file name is the app ID plus ".desktop"
 [[app]]
 desktop = "com.valvesoftware.Steam.desktop"
 
 [[app]]
 desktop = "com.discordapp.Discord.desktop"
 
-# A menu entry with its own label.
 [[app]]
-desktop = "org.kde.kate.desktop"
-name = "Editor"
+desktop = "org.telegram.desktop.desktop"
 
-# A plain executable with arguments. "name" and "icon" are optional;
-# "icon" is a theme icon name or a path to an image.
 [[app]]
-exec = "/usr/bin/vlc --fullscreen"
-name = "Video"
-icon = "vlc"
+desktop = "org.vinegarhq.Sober.desktop"
+
+[[app]]
+desktop = "org.vinegarhq.Vinegar.desktop"
+
+# AppImage (placeholder): skipped until the file exists and is executable
+[[app]]
+exec = "~/Applications/PolyMC.AppImage"
+name = "PolyMC"
+
+# --- Power buttons --------------------------------------------------------
+# Shown in the bottom bar. "confirm = true" asks before running the command.
+# All off by default: Ctrl+Alt+Del opens KDE's own logout screen. Uncomment what you need.
+
+# [[power]]
+# name = "Sleep"
+# exec = "systemctl suspend"
+# icon = "system-suspend"
+
+# [[power]]
+# name = "Hibernate"
+# exec = "systemctl hibernate"
+# icon = "system-suspend-hibernate"
+
+# [[power]]
+# name = "Restart"
+# exec = "systemctl reboot"
+# icon = "system-reboot"
+# confirm = true
+
+# [[power]]
+# name = "Shut Down"
+# exec = "systemctl poweroff"
+# icon = "system-shutdown"
+# confirm = true
+
+# [[power]]
+# name = "Lock"
+# exec = "loginctl lock-session"
+# icon = "system-lock-screen"
+
+# [[power]]
+# name = "Log Out"
+# exec = "sh -c 'gdbus call --session --dest org.kde.Shutdown --object-path /Shutdown --method org.kde.Shutdown.logout || loginctl terminate-session \"$XDG_SESSION_ID\"'"
+# icon = "system-log-out"
+# confirm = true
+
+# [[power]]
+# name = "Switch User"
+# exec = "sh -c 'loginctl lock-session; gdbus call --system --dest org.freedesktop.DisplayManager --object-path \"${XDG_SEAT_PATH:-/org/freedesktop/DisplayManager/Seat0}\" --method org.freedesktop.DisplayManager.Seat.SwitchToGreeter'"
+# icon = "system-switch-user"
