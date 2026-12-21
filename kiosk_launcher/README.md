@@ -2,13 +2,14 @@
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
 [![Python](https://img.shields.io/badge/Python-3.11%2B-3776AB?logo=python&logoColor=white)](https://www.python.org/)
-[![python3-pyqt6](https://img.shields.io/badge/apt-python3--pyqt6-41CD52?logo=qt&logoColor=white)](https://packages.debian.org/trixie/python3-pyqt6)
-[![python3-xlib](https://img.shields.io/badge/apt-python3--xlib-3776AB?logo=python&logoColor=white)](https://packages.debian.org/trixie/python3-xlib)
-[![libkf6config-bin](https://img.shields.io/badge/apt-libkf6config--bin-1D99F3?logo=kde&logoColor=white)](https://packages.debian.org/trixie/libkf6config-bin)
-[![pulseaudio-utils](https://img.shields.io/badge/apt-pulseaudio--utils-A81D33?logo=debian&logoColor=white)](https://packages.debian.org/trixie/pulseaudio-utils)
 [![Debian](https://img.shields.io/badge/Debian-13-A81D33?logo=debian&logoColor=white)](https://www.debian.org/)
 [![KDE Plasma](https://img.shields.io/badge/KDE_Plasma-6-1D99F3?logo=kde&logoColor=white)](https://kde.org/plasma-desktop/)
-[![X11](https://img.shields.io/badge/X11-session-F28834)](https://www.x.org/)
+[![X11](https://img.shields.io/badge/Session-X11-F28834)](https://www.x.org/)
+
+[![python3-pyqt6](https://img.shields.io/badge/python3--pyqt6-41CD52?logo=qt&logoColor=white)](https://packages.debian.org/trixie/python3-pyqt6)
+[![python3-xlib](https://img.shields.io/badge/python3--xlib-3776AB?logo=python&logoColor=white)](https://packages.debian.org/trixie/python3-xlib)
+[![libkf6config-bin](https://img.shields.io/badge/libkf6config--bin-1D99F3?logo=kde&logoColor=white)](https://packages.debian.org/trixie/libkf6config-bin)
+[![pulseaudio-utils](https://img.shields.io/badge/pulseaudio--utils-A81D33?logo=debian&logoColor=white)](https://packages.debian.org/trixie/pulseaudio-utils)
 
 Fullscreen application launcher for a single KDE Plasma user.
 The kiosk user sees tiles for the applications you list.
