@@ -1,0 +1,152 @@
+"""The main fullscreen window: clock, application tiles, audio, notes. Owns the popups."""
+
+import os
+import shlex
+import signal
+import sys
+import time
+from pathlib import Path
+
+from PyQt6.QtCore import QEvent, QProcess, Qt, QTimer
+from PyQt6.QtGui import QColor, QKeySequence, QLinearGradient, QPainter, QPixmap, QShortcut
+from PyQt6.QtWidgets import (QApplication, QGridLayout, QHBoxLayout, QLabel, QMessageBox, QVBoxLayout,
+                             QWidget)
+
+from kiosk.launcher.watchdog import Watchdog
+from kiosk.launcher.widgets.admin_panel import AdminPanel
+from kiosk.launcher.widgets.audio import Audio
+from kiosk.launcher.widgets.notes import notes_box
+from kiosk.launcher.widgets.power_panel import PowerPanel
+from kiosk.launcher.widgets.switcher import Switcher
+from kiosk.launcher.widgets.tile import TILE, Tile
+from kiosk.launcher.xwin import X
+
+
+class Launcher(QWidget):
+    def __init__(self, conf, apps, power, audio, theme, config_path):
+        super().__init__()
+        self.audio, self.theme = None, theme
+        self.power, self.config_path = power, config_path
+        self.x = X()
+        self.setWindowTitle("Kiosk Launcher")
+        self.setWindowFlag(Qt.WindowType.FramelessWindowHint)
+        self.setStyleSheet(theme.style)
+        self.wallpaper = QPixmap(os.path.expanduser(conf["wallpaper"]))
+        self.scaled = (None, None)
+
+        root = QVBoxLayout(self)
+        root.setContentsMargins(64, 40, 64, 36)
+        top = QVBoxLayout()
+        top.setSpacing(0)
+        self.clock, self.date = QLabel(), QLabel()
+        self.clock.setObjectName("clock")
+        self.date.setObjectName("date")
+        top.addWidget(self.clock)
+        top.addWidget(self.date)
+        root.addLayout(top)
+        grid = QGridLayout()
+        grid.setSpacing(24)
+        grid.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        cols = max(1, (QApplication.primaryScreen().size().width() - 200) // (TILE.width() + 24))
+        self.tiles = [Tile(self, e) for e in apps]
+        for i, tile in enumerate(self.tiles):
+            grid.addWidget(tile, i // cols, i % cols)
+        root.addLayout(grid, 1)
+        bar = QHBoxLayout()
+        if audio:
+            self.audio = Audio()
+            bar.addWidget(self.audio)
+        bar.addStretch(1)
+        notes = [str(n) for n in conf["notes"]]
+        if notes:
+            bar.addLayout(notes_box(notes, theme))
+        root.addLayout(bar)
+
+        self.switcher, self.power_panel, self.admin_panel = Switcher(self), PowerPanel(self), AdminPanel(self)
+        if conf["admin_shortcut"]:  # works while the launcher has focus; kiosk.shortcuts grabs it globally
+            QShortcut(QKeySequence(conf["admin_shortcut"]), self, activated=self.admin_panel.present)
+        keep = {Path(e.argv[0]).name for e in apps}
+        self.watchdog = Watchdog([str(n) for n in conf["kill"]], keep)
+        self.timers = [QTimer(self, interval=1000, timeout=self.tick),
+                       QTimer(self, interval=1500, timeout=self.watchdog.scan)]
+        for t in self.timers:
+            t.start()
+        self.tick()
+
+    def home(self):
+        # Win key: back to the launcher
+        self.switcher.finish()
+        for w in (self.power_panel, self.admin_panel):
+            w.hide()
+        self.show()
+        self.raise_()
+        self.activateWindow()
+        self.x.activate(int(self.winId()))
+
+    # --- Applications
+
+    def start_app(self, tile):
+        e = tile.entry
+        if e.confirm:
+            yes, no = QMessageBox.StandardButton.Yes, QMessageBox.StandardButton.No
+            if QMessageBox.question(self, e.name, f"{e.name}?", yes | no, no) != yes:
+                return
+        pid = self.start(e)
+        if pid:
+            tile.pids.add(pid)
+
+    def start(self, entry):
+        # Run an entry as a detached process; returns its pid, 0 on failure
+        started, pid = QProcess.startDetached(entry.argv[0], entry.argv[1:])
+        if not started:
+            print(f"error: failed to start {shlex.join(entry.argv)}", file=sys.stderr)
+            return 0
+        return pid
+
+    def windows_of(self, tile, clients):
+        return [w for w in clients if w.cls & tile.entry.match or w.pid in tile.pids]
+
+    def stop_app(self, tile):
+        found = self.windows_of(tile, self.x.clients())
+        for w in found:
+            self.x.close(w.id)
+        if not found:  # started, but no window to close yet
+            for pid in tile.pids:
+                Watchdog.signal(pid, signal.SIGTERM)
+
+    def tick(self):
+        self.clock.setText(time.strftime("%H:%M"))
+        self.date.setText(time.strftime("%A, %d %B"))
+        clients = self.x.clients()
+        for tile in self.tiles:
+            tile.pids = {p for p in tile.pids if Path(f"/proc/{p}").exists()}
+            tile.set_running(bool(self.windows_of(tile, clients)) or bool(tile.pids))
+
+    # --- Window behavior
+
+    def closeEvent(self, event):
+        event.ignore()  # the launcher is closed only from the admin panel
+
+    def changeEvent(self, event):
+        if event.type() == QEvent.Type.WindowStateChange and not self.isFullScreen():
+            QTimer.singleShot(0, self.showFullScreen)
+        # Pick up volume and device changes made while another application was in front
+        if self.audio and event.type() == QEvent.Type.ActivationChange and self.isActiveWindow():
+            self.audio.refresh()
+        super().changeEvent(event)
+
+    def paintEvent(self, event):
+        p = QPainter(self)
+        if not self.wallpaper.isNull():
+            if self.scaled[0] != self.size():
+                s = self.wallpaper.scaled(self.size(), Qt.AspectRatioMode.KeepAspectRatioByExpanding,
+                                          Qt.TransformationMode.SmoothTransformation)
+                self.scaled = (self.size(), s)
+            s = self.scaled[1]
+            p.drawPixmap((self.width() - s.width()) // 2, (self.height() - s.height()) // 2, s)
+            p.fillRect(self.rect(), QColor(8, 10, 22, 150))
+        else:
+            g = QLinearGradient(0, 0, self.width(), self.height())
+            g.setColorAt(0, QColor(self.theme["bg_from"]))
+            g.setColorAt(1, QColor(self.theme["bg_to"]))
+            p.fillRect(self.rect(), g)

@@ -10,6 +10,7 @@ import sys
 from pathlib import Path
 
 BIN = Path.home() / ".local/bin/kiosk_launcher"
+SHARE = Path.home() / ".local/share/kiosk_launcher"
 CONFIG_DIR = Path.home() / ".config/kiosk_launcher"
 AUTOSTART = Path.home() / ".config/autostart/kiosk_launcher.desktop"
 SHORTCUTS_BIN = Path.home() / ".local/bin/kiosk_shortcuts"
@@ -32,11 +33,10 @@ def confirm():
 
 def main():
     ap = argparse.ArgumentParser(
-        description="Remove Kiosk Launcher for the current user: restore the blocked shortcuts, "
-                    "remove the login hook, autostart entry and scripts, optionally the app list. "
+        description="Remove Kiosk Launcher for the current user: restore the blocked shortcuts, remove the login hook, autostart entry, commands and code, optionally the config. "
                     "Run it as the kiosk user, without sudo.")
     ap.add_argument("--purge", action="store_true",
-                    help="also delete ~/.config/kiosk_launcher (the app list)")
+                    help="also delete ~/.config/kiosk_launcher (the config)")
     ap.add_argument("--yes", action="store_true", help="do not ask for confirmation")
     ap.add_argument("--dry-run", action="store_true", help="show what would be done, change nothing")
     args = ap.parse_args()
@@ -45,6 +45,8 @@ def main():
         die("do not run as root; run as the kiosk user")
 
     targets = [(p, False) for p in (AUTOSTART, ENV_SCRIPT, BIN, SHORTCUTS_BIN) if p.exists() or p.is_symlink()]
+    if SHARE.exists() or SHARE.is_symlink():
+        targets.append((SHARE, True))
     restore = SHORTCUTS_BIN.is_file()
     if args.purge and (CONFIG_DIR.exists() or CONFIG_DIR.is_symlink()):
         targets.append((CONFIG_DIR, True))

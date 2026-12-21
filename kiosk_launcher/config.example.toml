@@ -1,0 +1,132 @@
+# Kiosk Launcher: configuration
+
+# Lives in ~/.config/kiosk_launcher/config.toml of the kiosk user.
+# Entries whose program is not installed are skipped.
+
+# Top-level keys must stay above the first [[app]].
+
+# Shortcut that opens the admin panel (quit, restart, release the blocked shortcuts).
+# Protect it with a password: kiosk_launcher --set-admin-password kiosk_shortcuts grabs it at login, so a change needs a new login. Use "" to disable it.
+admin_shortcut = "Ctrl+Alt+Q"
+
+# Volume sliders and input/output device pickers (needs pactl).
+audio = true
+
+# Hints in the bottom right corner. Use [] to hide them.
+notes = ["Alt+Tab: switch windows", "Ctrl+Alt+Del: power management"]
+
+# Programs that are terminated as soon as they start: everything that can open a terminal or run commands.
+# Matched by process name. A program that is also an [[app]] below is not terminated.
+kill = [
+    "konsole",
+    "yakuake",
+    "xterm",
+    "uxterm",
+    "gnome-terminal",
+    "xfce4-terminal",
+    "mate-terminal",
+    "lxterminal",
+    "qterminal",
+    "alacritty",
+    "kitty",
+    "foot",
+    "wezterm",
+    "terminator",
+    "tilix",
+    "dolphin",
+    "kate",
+    "kwrite",
+    "krusader",
+    "pcmanfm",
+    "nautilus",
+    "thunar",
+    "nemo",
+    "krunner",
+    "plasma-systemmonitor",
+    "systemsettings",
+    "plasma-discover",
+]
+
+# Background image (jpg, png). Without it the launcher draws a dark gradient.
+# wallpaper = "~/Pictures/wallpaper.jpg"
+
+# Icon theme for the tiles, for example from: apt install papirus-icon-theme
+# icon_theme = "Papirus-Dark"
+
+# Colors. Only the keys you set are changed; all keys and their defaults are in kiosk/launcher/theme.py (text, muted, accent, danger, card, bg_from, bg_to, ...).
+# [theme]
+# accent = "#7aa2ff"
+# bg_from = "#0e1124"
+# bg_to = "#221244"
+
+# --- Applications ---------------------------------------------------------
+# "desktop": file name or full path of a .desktop file. Name, icon and command are read from it. "name" and "icon" override them.
+# "exec": a plain command line; "name" and "icon" are optional.
+# "wm_class": window class(es) of the application, when the close button of its tile does not appear (see: xprop WM_CLASS). Usually not needed.
+
+# APT
+# [[app]]
+# desktop = "firefox-esr.desktop"
+
+# Flathub: the .desktop file name is the app ID plus ".desktop"
+[[app]]
+desktop = "com.valvesoftware.Steam.desktop"
+
+[[app]]
+desktop = "com.discordapp.Discord.desktop"
+
+[[app]]
+desktop = "org.telegram.desktop.desktop"
+
+[[app]]
+desktop = "org.vinegarhq.Sober.desktop"
+
+[[app]]
+desktop = "org.vinegarhq.Vinegar.desktop"
+
+# AppImage: skipped until the file exists and is executable
+[[app]]
+exec = "~/Applications/PolyMC-Linux-amd64-8.1.AppImage"
+name = "PolyMC"
+icon = "~/Applications/PolyMC.png"
+
+# --- Power buttons --------------------------------------------------------
+# Shown in the window that Ctrl+Alt+Del opens. "confirm = true" asks before running the command.
+
+# [[power]]
+# name = "Sleep"
+# exec = "systemctl suspend"
+# icon = "system-suspend"
+
+# [[power]]
+# name = "Hibernate"
+# exec = "systemctl hibernate"
+# icon = "system-suspend-hibernate"
+
+[[power]]
+name = "Restart"
+exec = "systemctl reboot"
+icon = "system-reboot"
+confirm = true
+
+[[power]]
+name = "Shut Down"
+exec = "systemctl poweroff"
+icon = "system-shutdown"
+confirm = true
+
+[[power]]
+name = "Lock"
+exec = "loginctl lock-session"
+icon = "system-lock-screen"
+
+[[power]]
+name = "Log Out"
+exec = "sh -c 'gdbus call --session --dest org.kde.Shutdown --object-path /Shutdown --method org.kde.Shutdown.logout || loginctl terminate-session \"$XDG_SESSION_ID\"'"
+icon = "system-log-out"
+confirm = true
+
+[[power]]
+name = "Switch User"
+exec = "sh -c 'loginctl lock-session; gdbus call --system --dest org.freedesktop.DisplayManager --object-path \"${XDG_SEAT_PATH:-/org/freedesktop/DisplayManager/Seat0}\" --method org.freedesktop.DisplayManager.Seat.SwitchToGreeter'"
+icon = "system-switch-user"
