@@ -4,7 +4,7 @@ from PyQt6.QtCore import QSize, Qt
 from PyQt6.QtWidgets import (QGridLayout, QHBoxLayout, QLabel, QPushButton, QStackedLayout,
                              QToolButton, QVBoxLayout, QWidget)
 
-from kiosk.launcher.icons import make_icon
+from kiosk.launcher.icons import make_icon, tint
 from kiosk.launcher.widgets.popup import Popup
 
 
@@ -46,14 +46,22 @@ class PowerPanel(Popup):
             w.deleteLater()
         for i, entry in enumerate(self.launcher.power):
             b = QToolButton()
-            b.setObjectName("action")
-            b.setText(entry.name)
-            b.setIcon(make_icon(entry.icon))
-            b.setIconSize(QSize(44, 44))
-            b.setFixedSize(150, 118)
-            b.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextUnderIcon)
+            b.setObjectName("round")
+            b.setIcon(tint(make_icon(entry.icon), self.launcher.theme["text"]))
+            b.setIconSize(QSize(38, 38))
+            b.setFixedSize(82, 82)
+            b.setToolTip(entry.name)
             b.clicked.connect(lambda _, e=entry: self.choose(e))
-            self.grid.addWidget(b, i // 3, i % 3)
+            label = QLabel(entry.name)
+            label.setAlignment(Qt.AlignmentFlag.AlignCenter)
+            cell = QVBoxLayout()
+            cell.setSpacing(8)
+            cell.addWidget(b, 0, Qt.AlignmentFlag.AlignHCenter)
+            cell.addWidget(label)
+            holder = QWidget()
+            holder.setFixedWidth(120)
+            holder.setLayout(cell)
+            self.grid.addWidget(holder, i // 3, i % 3)
         if not self.launcher.power:
             note = QLabel("No power buttons are configured.")
             note.setObjectName("muted")

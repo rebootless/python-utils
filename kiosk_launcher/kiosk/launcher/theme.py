@@ -38,10 +38,11 @@ QToolButton#tile:pressed { background: rgba($accent_rgb,0.32); }
 QToolButton#stop { background: rgba(20,22,36,0.85); border: 1px solid rgba(255,255,255,0.25);
                    border-radius: 15px; font-size: 20px; padding: 0; }
 QToolButton#stop:hover { background: $danger_hover; border-color: $danger_hover; }
-QToolButton#action { background: rgba(255,255,255,0.07); border: 1px solid rgba(255,255,255,0.10);
-                     border-radius: 16px; padding: 8px; }
-QToolButton#action:hover, QToolButton#action:focus { background: rgba($accent_rgb,0.20);
-                                                     border-color: $accent; }
+QToolButton#round { background: rgba(255,255,255,0.09); border: 1px solid rgba(255,255,255,0.16);
+                    border-radius: 41px; }
+QToolButton#round:hover, QToolButton#round:focus { background: rgba($accent_rgb,0.25);
+                                                   border-color: $accent; }
+QToolButton#round:pressed { background: rgba($accent_rgb,0.40); }
 QToolButton#close { background: transparent; border: none; border-radius: 15px; font-size: 24px; }
 QToolButton#close:hover { background: $danger_hover; }
 QFrame#win { background: rgba(255,255,255,0.06); border: 2px solid transparent; border-radius: 16px; }

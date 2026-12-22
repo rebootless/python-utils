@@ -26,6 +26,26 @@ def devices(kind):
     return [d for d in found if not d["name"].endswith(".monitor")]
 
 
+def choices(kind):
+    # What the picker offers: one entry per usable port (headphones, speakers, HDMI, microphone...),
+    # or one per device when it has no ports. Unplugged ports are left out.
+    # Each entry is a dict: device, port, label, active
+    default_name = default(kind)
+    out = []
+    for d in devices(kind):
+        desc = d.get("description") or d["name"]
+        ports = [p for p in d.get("ports") or [] if p.get("availability") != "not available"]
+        if not ports:
+            out.append({"device": d["name"], "port": None, "label": desc, "dev": d,
+                        "active": d["name"] == default_name})
+            continue
+        for p in ports:
+            label = desc if len(ports) == 1 else f"{p.get('description') or p['name']} \u2013 {desc}"
+            out.append({"device": d["name"], "port": p["name"], "label": label, "dev": d,
+                        "active": d["name"] == default_name and p["name"] == d.get("active_port")})
+    return out
+
+
 def percent(dev):
     # Volume of the first channel, in percent
     for channel in (dev.get("volume") or {}).values():
@@ -37,9 +57,11 @@ def default(kind):
     return run(f"get-default-{kind}").strip()
 
 
-def set_default(kind, name):
-    # Make it the default device and move the running streams to it
+def set_default(kind, name, port=None):
+    # Make it the default device (on the given port) and move the running streams to it
     run(f"set-default-{kind}", name)
+    if port:
+        run(f"set-{kind}-port", name, port)
     listing, move = STREAMS[kind]
     for line in run("list", "short", listing).splitlines():
         run(move, line.split()[0], name)

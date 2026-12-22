@@ -122,7 +122,8 @@ icon = "system-lock-screen"
 
 [[power]]
 name = "Log Out"
-exec = "sh -c 'gdbus call --session --dest org.kde.Shutdown --object-path /Shutdown --method org.kde.Shutdown.logout || loginctl terminate-session \"$XDG_SESSION_ID\"'"
+# Asks KDE to log out; if the session is still alive 6 seconds later, logind ends it. Errors: $XDG_RUNTIME_DIR/kiosk_launcher_log_out.log
+exec = "sh -c 'log=\"${XDG_RUNTIME_DIR:-/tmp}/kiosk_launcher_log_out.log\"; gdbus call --session --dest org.kde.Shutdown --object-path /Shutdown --method org.kde.Shutdown.logout >\"$log\" 2>&1; sleep 6; loginctl terminate-session \"$XDG_SESSION_ID\" >>\"$log\" 2>&1 || loginctl terminate-user \"$(id -u)\" >>\"$log\" 2>&1'"
 icon = "system-log-out"
 confirm = true
 
