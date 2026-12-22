@@ -1,6 +1,7 @@
 """Audio through pactl (PulseAudio and PipeWire's pulse server). No Qt here."""
 
 import json
+import os
 import subprocess
 
 # Streams that follow the device when it is switched
@@ -8,10 +9,21 @@ STREAMS = {"sink": ("sink-inputs", "move-sink-input"),
            "source": ("source-outputs", "move-source-output")}
 
 
+def environment():
+    # Talk to the session's own sound server. Without a server address pactl can start a private
+    # PulseAudio that only knows a dummy device.
+    env = dict(os.environ)
+    runtime = env.setdefault("XDG_RUNTIME_DIR", f"/run/user/{os.getuid()}")
+    sock = os.path.join(runtime, "pulse", "native")
+    if "PULSE_SERVER" not in env and os.path.exists(sock):
+        env["PULSE_SERVER"] = "unix:" + sock
+    return env
+
+
 def run(*args):
     # Run pactl, return its output ("" on any failure)
     try:
-        r = subprocess.run(["pactl", *args], capture_output=True, text=True, timeout=5)
+        r = subprocess.run(["pactl", *args], capture_output=True, text=True, timeout=5, env=environment())
     except (OSError, subprocess.TimeoutExpired):
         return ""
     return r.stdout if r.returncode == 0 else ""

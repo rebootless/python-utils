@@ -23,3 +23,9 @@ def module_command(module, *args):
     # (argv, env) that run a project module as a separate process, from any working directory
     env = {**os.environ, "PYTHONPATH": os.pathsep.join(filter(None, [str(CODE_ROOT), os.environ.get("PYTHONPATH")]))}
     return [sys.executable, "-m", module, *args], env
+
+
+def new_log_path():
+    # ~/.config/kiosk_launcher/MM-DD-YYYY_HH-MM-SS.log
+    import time
+    return CONFIG_DIR / time.strftime("%m-%d-%Y_%H-%M-%S.log")

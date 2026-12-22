@@ -190,7 +190,7 @@ The exit code is `0` only when every entry is usable.
 
 ## Power Window
 
-Ctrl+Alt+Del opens a window in the middle of the screen with the `[[power]]` buttons. Restart, Shut Down, Lock, Log Out and Switch User are on by default; Sleep and Hibernate are commented out in `config.example.toml`. A button uses the same keys as an `[[app]]` (`name`, `exec`, `icon`, `confirm`).
+Ctrl+Alt+Del opens a window in the middle of the screen with the `[[power]]` buttons. Restart, Shut Down, Lock, Log Out and Switch User are on by default; Sleep and Hibernate are commented out in `config.example.toml`. A button uses the same keys as an `[[app]]` (`name`, `exec`, `icon`, `confirm`) and one more, `release = true`: the launcher quits right after starting the command. Log Out needs it, because KDE waits for every window to close while logging out. Whatever a button's command prints goes to `~/.config/kiosk_launcher/MM-DD-YYYY_HH-MM-SS.log`; the file is removed again when the command printed nothing.
 
 | Button | Command | Confirm |
 |--------|---------|---------|
@@ -199,7 +199,7 @@ Ctrl+Alt+Del opens a window in the middle of the screen with the `[[power]]` but
 | Restart | `systemctl reboot` | yes |
 | Shut Down | `systemctl poweroff` | yes |
 | Lock | `loginctl lock-session` | |
-| Log Out | KDE `org.kde.Shutdown` over D-Bus, `loginctl terminate-session` as a fallback | yes |
+| Log Out | KDE `org.kde.Shutdown` over D-Bus, with `release = true` | yes |
 | Switch User | locks the session, then asks SDDM for the greeter (`org.freedesktop.DisplayManager`) | |
 
 ## Window Switcher

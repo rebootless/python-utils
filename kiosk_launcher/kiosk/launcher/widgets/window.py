@@ -12,6 +12,7 @@ from PyQt6.QtGui import QColor, QKeySequence, QLinearGradient, QPainter, QPixmap
 from PyQt6.QtWidgets import (QApplication, QGridLayout, QHBoxLayout, QLabel, QMessageBox, QVBoxLayout,
                              QWidget)
 
+from kiosk import paths
 from kiosk.launcher.watchdog import Watchdog
 from kiosk.launcher.widgets.admin_panel import AdminPanel
 from kiosk.launcher.widgets.audio import Audio
@@ -20,6 +21,7 @@ from kiosk.launcher.widgets.power_panel import PowerPanel
 from kiosk.launcher.widgets.switcher import Switcher
 from kiosk.launcher.widgets.tile import TILE, Tile
 from kiosk.launcher.xwin import X
+from kiosk.shortcuts import control
 
 
 class Launcher(QWidget):
@@ -102,6 +104,20 @@ class Launcher(QWidget):
             print(f"error: failed to start {shlex.join(entry.argv)}", file=sys.stderr)
             return 0
         return pid
+
+    def run_power(self, entry):
+        # A power button: output goes to ~/.config/kiosk_launcher/MM-DD-YYYY_HH-MM-SS.log,
+        # which is removed again when the command printed nothing
+        log = paths.new_log_path()
+        script = '"$@" >>"$0" 2>&1; [ -s "$0" ] || rm -f "$0"'
+        started, _ = QProcess.startDetached("sh", ["-c", script, str(log), *entry.argv])
+        if not started:
+            print(f"error: failed to start {shlex.join(entry.argv)}", file=sys.stderr)
+            return
+        if entry.release:
+            # KDE waits for every window to close while logging out, so the launcher steps aside first
+            control.run("--restore")
+            QTimer.singleShot(300, lambda: QApplication.exit(0))
 
     def windows_of(self, tile, clients):
         return [w for w in clients if w.cls & tile.entry.match or w.pid in tile.pids]

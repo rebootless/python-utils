@@ -41,6 +41,7 @@ class Entry:
     argv: list
     confirm: bool = False
     match: set = field(default_factory=set)  # window classes that belong to this application
+    release: bool = False  # [[power]] only: the launcher quits before running it (needed for a clean log out)
 
 
 def load(path):
@@ -126,7 +127,7 @@ def resolve(table):
     match.update(a.split("=", 1)[1].lower() for a in argv if a.startswith("--command="))
     name = name or Path(argv[0]).name
     match.add(name.lower())
-    return Entry(name, icon, argv, bool(table.get("confirm", False)), match)
+    return Entry(name, icon, argv, bool(table.get("confirm", False)), match, bool(table.get("release", False)))
 
 
 def resolve_all(conf, section):

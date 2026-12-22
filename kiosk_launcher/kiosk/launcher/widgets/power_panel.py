@@ -77,8 +77,8 @@ class PowerPanel(Popup):
             self.yes.setFocus()
         else:
             self.hide()
-            self.launcher.start(entry)
+            self.launcher.run_power(entry)
 
     def confirmed(self):
         self.hide()
-        self.launcher.start(self.pending)
+        self.launcher.run_power(self.pending)
