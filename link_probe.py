@@ -34,7 +34,7 @@ try:
 except ImportError:
     sys.exit('error: requests is required (pip install "requests[socks]")')
 
-VERSION = "1.0.0"
+VERSION = "1.0.3"
 
 HELP = """
 Description: Check whether sites are still reachable (regular and .onion).
@@ -48,13 +48,14 @@ Examples:
   python3 {name} --input links.txt
   python3 {name} --input bookmarks.html
   python3 {name} --input links.txt --db links.db
+  python3 {name} --input links.db --db links.db
   python3 {name} --input onions.txt --tor 127.0.0.1:9150 --timeout 60
 
 Options:
   -h, --help                 Show this help message
   -v, --version              Show version information
-  --input FILE               Read links from .txt or .html
-  --db FILE                  Save results to an SQLite database
+  --input FILE               Read links from .txt, .html or .db/.sqlite/.sqlite3
+  --db FILE                  Save to SQLite: .db/.sqlite/.sqlite3
   --tor HOST:PORT            Tor SOCKS proxy for .onion     [default: 127.0.0.1:9050]
   --timeout N                Timeout in seconds             [default: 30]
   --retries N                Extra attempts for dead links  [default: 1]
@@ -77,6 +78,7 @@ CHARSET_REGEX = re.compile(rb"""<meta[^>]+charset=["']?([\w.:-]+)""", re.IGNOREC
 MAX_TITLE_BYTES = 256 * 1024  # stop reading a page after this much
 MAX_TITLE_LENGTH = 200
 MAX_REDIRECTS = 5
+DB_SUFFIXES = (".db", ".sqlite", ".sqlite3")
 
 
 def parse_int(minimum):
@@ -138,7 +140,19 @@ class BookmarkParser(HTMLParser):
             self.links.append(link)
 
 
+def read_db_links(path):
+    # Read-only: rechecking the database without --db must not change it
+    db = sqlite3.connect(f"{path.resolve().as_uri()}?mode=ro", uri=True)
+    try:
+        rows = db.execute("SELECT url FROM links ORDER BY id").fetchall()
+    finally:
+        db.close()
+    return extract_links("\n".join(url for url, in rows))
+
+
 def read_links(path):
+    if path.suffix.lower() in DB_SUFFIXES:
+        return read_db_links(path)
     text = path.read_text(encoding="utf-8-sig", errors="replace")
     if path.suffix.lower() not in (".html", ".htm"):
         return extract_links(text)
@@ -325,13 +339,17 @@ def main():
             print(f"Warning: not an http(s) link: {url}", file=sys.stderr)
         links += found
 
+    if args.db and args.db.suffix.lower() not in DB_SUFFIXES:
+        print(f"Error: --db must be a .db, .sqlite or .sqlite3 file (got {args.db.suffix or '(none)'})")
+        sys.exit(1)
+
     if args.input:
         if not args.input.is_file():
             print(f"Error: input file not found: {args.input}")
             sys.exit(1)
         try:
             links += read_links(args.input)
-        except OSError as e:
+        except (OSError, sqlite3.Error) as e:
             sys.exit(f"error: cannot read input: {e}")
 
     total = len(links)
@@ -342,9 +360,6 @@ def main():
 
     db = None
     if args.db:
-        if args.input and args.db.resolve() == args.input.resolve():
-            print("Error: --input and --db must be different files")
-            sys.exit(1)
         try:
             db = open_db(args.db)
         except sqlite3.Error as e:
