@@ -24,6 +24,7 @@ import sqlite3
 import sys
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from datetime import datetime, timezone
+from html.parser import HTMLParser
 from pathlib import Path
 from urllib.parse import urljoin, urlsplit
 
@@ -40,18 +41,19 @@ Description: Check whether sites are still reachable (regular and .onion).
 
 Usage:
   {name} [OPTIONS] URL [URL...]
-  {name} [OPTIONS] --input FILE.txt
+  {name} [OPTIONS] --input FILE
 
 Examples:
   python3 {name} https://example.com http://example.org
   python3 {name} --input links.txt
+  python3 {name} --input bookmarks.html
   python3 {name} --input links.txt --db links.db
   python3 {name} --input onions.txt --tor 127.0.0.1:9150 --timeout 60
 
 Options:
   -h, --help                 Show this help message
   -v, --version              Show version information
-  --input FILE.txt           Read links from a text file
+  --input FILE               Read links from .txt or .html
   --db FILE                  Save results to an SQLite database
   --tor HOST:PORT            Tor SOCKS proxy for .onion     [default: 127.0.0.1:9050]
   --timeout N                Timeout in seconds             [default: 30]
@@ -119,6 +121,31 @@ def normalize(url):
 def extract_links(text):
     links = (normalize(m) for m in URL_REGEX.findall(text))
     return [link for link in links if link]
+
+
+class BookmarkParser(HTMLParser):
+    # Takes only <a href>: a bookmarks export also holds favicon addresses in ICON_URI
+    def __init__(self):
+        super().__init__()
+        self.links = []
+
+    def handle_starttag(self, tag, attrs):
+        if tag != "a":
+            return
+        match = URL_REGEX.match((dict(attrs).get("href") or "").strip())
+        link = match and normalize(match.group(1))
+        if link:
+            self.links.append(link)
+
+
+def read_links(path):
+    text = path.read_text(encoding="utf-8-sig", errors="replace")
+    if path.suffix.lower() not in (".html", ".htm"):
+        return extract_links(text)
+    parser = BookmarkParser()
+    parser.feed(text)
+    parser.close()
+    return parser.links
 
 
 def is_onion(url):
@@ -303,7 +330,7 @@ def main():
             print(f"Error: input file not found: {args.input}")
             sys.exit(1)
         try:
-            links += extract_links(args.input.read_text(encoding="utf-8-sig", errors="replace"))
+            links += read_links(args.input)
         except OSError as e:
             sys.exit(f"error: cannot read input: {e}")
 
