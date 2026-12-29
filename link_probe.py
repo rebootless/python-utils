@@ -34,28 +34,30 @@ try:
 except ImportError:
     sys.exit('error: requests is required (pip install "requests[socks]")')
 
-VERSION = "1.0.3"
+VERSION = "1.1.0"
 
 HELP = """
 Description: Check whether sites are still reachable (regular and .onion).
 
 Usage:
   {name} [OPTIONS] URL [URL...]
-  {name} [OPTIONS] --input FILE
+  {name} [OPTIONS] --input FILE [FILE...]
 
 Examples:
   python3 {name} https://example.com http://example.org
   python3 {name} --input links.txt
-  python3 {name} --input bookmarks.html
+  python3 {name} --input links.txt bookmarks.html
   python3 {name} --input links.txt --db links.db
   python3 {name} --input links.db --db links.db
+  python3 {name} --input links.txt --db links.db --overwrite
   python3 {name} --input onions.txt --tor 127.0.0.1:9150 --timeout 60
 
 Options:
   -h, --help                 Show this help message
   -v, --version              Show version information
-  --input FILE               Read links from .txt, .html or .db/.sqlite/.sqlite3
-  --db FILE                  Save to SQLite: .db/.sqlite/.sqlite3
+  --input FILE [FILE...]     Read links from .txt, .html or .db/.sqlite/.sqlite3
+  --db FILE                  Save to SQLite: .db/.sqlite/.sqlite3 (adds to an existing one)
+  --overwrite                Clear the --db links before saving
   --tor HOST:PORT            Tor SOCKS proxy for .onion     [default: 127.0.0.1:9050]
   --timeout N                Timeout in seconds             [default: 30]
   --retries N                Extra attempts for dead links  [default: 1]
@@ -260,8 +262,10 @@ def probe(url, proxy, timeout, retries):
     return "DOWN", None, detail, None, None
 
 
-def open_db(path):
+def open_db(path, overwrite=False):
     db = sqlite3.connect(path)
+    if overwrite:
+        db.execute("DROP TABLE IF EXISTS links")
     db.execute("""
         CREATE TABLE IF NOT EXISTS links (
             id           INTEGER PRIMARY KEY,
@@ -313,8 +317,9 @@ def main():
     parser.add_argument("urls", nargs="*")
     parser.add_argument("-h", "--help", action="store_true")
     parser.add_argument("-v", "--version", action="store_true")
-    parser.add_argument("--input", type=Path)
+    parser.add_argument("--input", type=Path, nargs="+", action="extend", default=[])
     parser.add_argument("--db", type=Path)
+    parser.add_argument("--overwrite", action="store_true")
     parser.add_argument("--tor", type=parse_proxy, default=("127.0.0.1", 9050))
     parser.add_argument("--timeout", type=parse_int(1), default=30)
     parser.add_argument("--retries", type=parse_int(0), default=1)
@@ -332,6 +337,10 @@ def main():
         print("Error: no input provided (URL or --input required)")
         sys.exit(1)
 
+    if args.overwrite and not args.db:
+        print("Error: --overwrite requires --db")
+        sys.exit(1)
+
     links = []
     for url in args.urls:
         found = extract_links(url)
@@ -343,14 +352,14 @@ def main():
         print(f"Error: --db must be a .db, .sqlite or .sqlite3 file (got {args.db.suffix or '(none)'})")
         sys.exit(1)
 
-    if args.input:
-        if not args.input.is_file():
-            print(f"Error: input file not found: {args.input}")
+    for path in args.input:
+        if not path.is_file():
+            print(f"Error: input file not found: {path}")
             sys.exit(1)
         try:
-            links += read_links(args.input)
+            links += read_links(path)
         except (OSError, sqlite3.Error) as e:
-            sys.exit(f"error: cannot read input: {e}")
+            sys.exit(f"error: cannot read input {path}: {e}")
 
     total = len(links)
     links = list(dict.fromkeys(links))
@@ -361,7 +370,7 @@ def main():
     db = None
     if args.db:
         try:
-            db = open_db(args.db)
+            db = open_db(args.db, args.overwrite)
         except sqlite3.Error as e:
             sys.exit(f"error: cannot open database: {e}")
 
