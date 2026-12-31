@@ -10,6 +10,7 @@
 [![python3-xlib](https://img.shields.io/badge/python3--xlib-3776AB?logo=python&logoColor=white)](https://packages.debian.org/trixie/python3-xlib)
 [![libkf6config-bin](https://img.shields.io/badge/libkf6config--bin-1D99F3?logo=kde&logoColor=white)](https://packages.debian.org/trixie/libkf6config-bin)
 [![pulseaudio-utils](https://img.shields.io/badge/pulseaudio--utils-A81D33?logo=debian&logoColor=white)](https://packages.debian.org/trixie/pulseaudio-utils)
+[![network-manager](https://img.shields.io/badge/network--manager-4E9A06?logo=debian&logoColor=white)](https://packages.debian.org/trixie/network-manager)
 
 Fullscreen application launcher for a single KDE Plasma user.
 The kiosk user sees tiles for the applications you list.
@@ -24,7 +25,8 @@ Applications are given as a `.desktop` file from the standard application menu o
 | Admin shortcut | admin panel with an optional password: restart, quit, release the shortcuts |
 | Kill list | terminals, file managers and similar programs are terminated as soon as they start |
 | Self-healing | closing or killing the launcher starts it again |
-| Audio | output and input device pickers and volume sliders |
+| Sound | speaker button in the top right corner: output and input device pickers and volume sliders |
+| Wi-Fi | Wi-Fi button next to it: on/off switch and a list of networks to join |
 
 > [!IMPORTANT]
 > The launcher does not replace the desktop, it only covers it. Before using it as a kiosk:
@@ -40,6 +42,7 @@ Applications are given as a `.desktop` file from the standard application menu o
 - `python3-xlib`
 - `libkf6config-bin` (`kwriteconfig6`)
 - `pulseaudio-utils` (`pactl`)
+- `network-manager` (`nmcli`, for the Wi-Fi button; already there on a KDE desktop)
 
 ```bash
 sudo apt install python3-pyqt6 python3-xlib libkf6config-bin pulseaudio-utils  # once, as an administrator
@@ -153,7 +156,8 @@ They must stay above the first `[[app]]`.
 | Key | Default | Description |
 |-----|---------|-------------|
 | `admin_shortcut` | `"Ctrl+Alt+Q"` | opens the admin panel; `""` disables it. Grabbed at login, so a change needs a new login |
-| `audio` | `true` | `false` hides the audio controls |
+| `audio` | `true` | `false` hides the speaker button |
+| `wifi` | `true` | `false` hides the Wi-Fi button |
 | `notes` | Alt+Tab, Ctrl+Alt+Del | hints in the bottom right corner, one line each; `[]` hides them |
 | `kill` | terminals, file managers, ... | programs terminated when they start (see Kill List) |
 | `wallpaper` | none | background image; without it a dark gradient is drawn |
@@ -181,6 +185,7 @@ All color names and their defaults are at the top of `kiosk/launcher/theme.py`.
 ```
 ok    Steam: flatpak run --branch=stable --arch=x86_64 --command=steam com.valvesoftware.Steam
 ok    audio: pactl
+ok    wifi: nmcli
 ok    kill list: 27 programs
 warn  admin password: not set (run kiosk_launcher --set-admin-password)
 skip  app #6: command not found: /home/kiosk/Applications/PolyMC-Linux-amd64-8.1.AppImage
@@ -233,14 +238,25 @@ The `kill` key lists programs that are terminated as soon as they start: SIGTERM
 kill = ["konsole", "dolphin", "kate", "code"]
 ```
 
-## Audio
+## Sound And Wi-Fi
 
-With `audio = true` (and `pactl` installed) the bottom bar has two rows:
+Two round buttons sit in the top right corner. A click opens a card under the button; a click on the background, on a tile or Esc closes it, and the button opens only one card at a time.
+
+**Speaker** (`audio = true`, needs `pactl`):
 
 - **Output**: device picker and volume slider for the headphones or speakers.
 - **Input**: device picker and volume slider for the microphone.
 
-Picking a device makes it the default and moves the running streams to it. Monitor sources are not listed. The values are re-read whenever the launcher gets focus.
+Every usable port is listed on its own ("Headphones", "HDMI", ...), unplugged ports are not. Picking one makes it the default and moves the running streams to it. Monitor sources are not listed. The list is re-read every 2.5 seconds while the card is open.
+
+**Wi-Fi** (`wifi = true`, needs `nmcli`):
+
+- The switch in the header turns Wi-Fi on and off.
+- The list shows the visible networks, strongest first, with the connected one on top. A lock marks a protected network.
+- A click joins a network. A saved or open network connects at once; a new protected one asks for the password first, which is handed to `nmcli` on stdin (it never appears on a command line). Errors from NetworkManager are shown under the header.
+- The button's icon shows the signal of the connected network and is crossed out while Wi-Fi is off.
+
+Only Wi-Fi is handled; other kinds of connections are not touched.
 
 ## Blocked Shortcuts
 
@@ -294,15 +310,18 @@ kiosk_launcher/
     │   ├── xwin.py              list, activate and close windows (EWMH)
     │   ├── watchdog.py          the kill list
     │   ├── pactl.py             audio through pactl
+    │   ├── nmcli.py             Wi-Fi through nmcli
     │   ├── icons.py             theme icon or image file
     │   └── widgets/             one file per window or building block
-    │       ├── window.py        main window: clock, tiles, bottom bar
+    │       ├── window.py        main window: clock, top right buttons, tiles, notes
     │       ├── tile.py          application tile
     │       ├── switcher.py      Alt+Tab window list
     │       ├── popup.py         base class of centered windows
     │       ├── power_panel.py   Ctrl+Alt+Del window
     │       ├── admin_panel.py   admin panel
-    │       ├── audio.py         device pickers and sliders
+    │       ├── popover.py       base class of the cards under the top right buttons
+    │       ├── audio.py         sound card: device pickers and sliders
+    │       ├── wifi.py          Wi-Fi card: switch and network list
     │       └── notes.py         key hints
     └── shortcuts/               kiosk_shortcuts
         ├── cli.py               command line: --block, --restore

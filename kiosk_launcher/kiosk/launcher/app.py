@@ -22,14 +22,14 @@ def register_commands(server, win):
     server.register("home", win.home)
 
 
-def run(conf, apps, power, audio, config_path):
+def run(conf, apps, power, audio, wifi, config_path):
     # Show the launcher and run until it is quit; returns the process exit code
     app = QApplication(sys.argv[:1])
     app.setApplicationName("kiosk_launcher")
     app.setQuitOnLastWindowClosed(False)
     if conf["icon_theme"]:
         QIcon.setThemeName(str(conf["icon_theme"]))
-    win = Launcher(conf, apps, power, audio, Theme(conf["theme"]), config_path)
+    win = Launcher(conf, apps, power, audio, wifi, Theme(conf["theme"]), config_path)
     server = CommandServer(win)
     if not server.listen():
         print("kiosk_launcher is already running", file=sys.stderr)

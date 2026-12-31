@@ -7,12 +7,13 @@ import sys
 import time
 from pathlib import Path
 
-from PyQt6.QtCore import QEvent, QProcess, Qt, QTimer
+from PyQt6.QtCore import QEvent, QProcess, QSize, Qt, QTimer
 from PyQt6.QtGui import QColor, QKeySequence, QLinearGradient, QPainter, QPixmap, QShortcut
-from PyQt6.QtWidgets import (QApplication, QGridLayout, QHBoxLayout, QLabel, QMessageBox, QVBoxLayout,
+from PyQt6.QtWidgets import (QApplication, QGridLayout, QHBoxLayout, QLabel, QMessageBox, QToolButton, QVBoxLayout,
                              QWidget)
 
 from kiosk import paths
+from kiosk.launcher.icons import symbol
 from kiosk.launcher.watchdog import Watchdog
 from kiosk.launcher.widgets.admin_panel import AdminPanel
 from kiosk.launcher.widgets.audio import Audio
@@ -20,14 +21,16 @@ from kiosk.launcher.widgets.notes import notes_box
 from kiosk.launcher.widgets.power_panel import PowerPanel
 from kiosk.launcher.widgets.switcher import Switcher
 from kiosk.launcher.widgets.tile import TILE, Tile
+from kiosk.launcher.widgets.wifi import Wifi
 from kiosk.launcher.xwin import X
 from kiosk.shortcuts import control
 
 
 class Launcher(QWidget):
-    def __init__(self, conf, apps, power, audio, theme, config_path):
+    def __init__(self, conf, apps, power, audio, wifi, theme, config_path):
         super().__init__()
-        self.audio, self.theme = None, theme
+        self.audio, self.wifi, self.theme = None, None, theme
+        self.popovers = []
         self.power, self.config_path = power, config_path
         self.x = X()
         self.setWindowTitle("Kiosk Launcher")
@@ -38,13 +41,20 @@ class Launcher(QWidget):
 
         root = QVBoxLayout(self)
         root.setContentsMargins(64, 40, 64, 36)
-        top = QVBoxLayout()
-        top.setSpacing(0)
+        top = QHBoxLayout()
+        stamp = QVBoxLayout()
+        stamp.setSpacing(0)
         self.clock, self.date = QLabel(), QLabel()
         self.clock.setObjectName("clock")
         self.date.setObjectName("date")
-        top.addWidget(self.clock)
-        top.addWidget(self.date)
+        stamp.addWidget(self.clock)
+        stamp.addWidget(self.date)
+        top.addLayout(stamp)
+        top.addStretch(1)
+        buttons = QHBoxLayout()
+        buttons.setSpacing(12)
+        top.addLayout(buttons, 0)
+        top.setAlignment(buttons, Qt.AlignmentFlag.AlignTop)
         root.addLayout(top)
         grid = QGridLayout()
         grid.setSpacing(24)
@@ -54,10 +64,16 @@ class Launcher(QWidget):
         for i, tile in enumerate(self.tiles):
             grid.addWidget(tile, i // cols, i % cols)
         root.addLayout(grid, 1)
-        bar = QHBoxLayout()
         if audio:
-            self.audio = Audio()
-            bar.addWidget(self.audio)
+            self.audio = Audio(self)
+            self.speaker = self.bar_button(buttons, self.audio, "Sound")
+            self.speaker.setIcon(symbol("speaker", theme["text"]))
+        if wifi:
+            self.wifi = Wifi(self)
+            self.wifi_button = self.bar_button(buttons, self.wifi, "Wi-Fi")
+            self.wifi.changed.connect(self.show_wifi)
+            self.wifi.refresh()
+        bar = QHBoxLayout()
         bar.addStretch(1)
         notes = [str(n) for n in conf["notes"]]
         if notes:
@@ -75,9 +91,55 @@ class Launcher(QWidget):
             t.start()
         self.tick()
 
+    # --- Top right buttons and their panels
+
+    def bar_button(self, row, panel, tip):
+        button = QToolButton()
+        button.setObjectName("barbtn")
+        button.setFixedSize(48, 48)
+        button.setIconSize(QSize(26, 26))
+        button.setToolTip(tip)
+        button.clicked.connect(lambda: self.toggle_panel(panel, button))
+        row.addWidget(button)
+        self.popovers.append((panel, button))
+        return button
+
+    def toggle_panel(self, panel, button):
+        was_open = panel.isVisible()
+        self.close_panels()
+        if not was_open:
+            panel.open_under(button)
+            button.setProperty("open", True)
+            self.restyle(button)
+
+    def close_panels(self):
+        for panel, button in self.popovers:
+            panel.hide()
+            button.setProperty("open", False)
+            self.restyle(button)
+
+    @staticmethod
+    def restyle(widget):
+        widget.style().unpolish(widget)
+        widget.style().polish(widget)
+
+    def show_wifi(self, on, level):
+        self.wifi_button.setIcon(symbol("wifi", self.theme["text"] if on else self.theme["muted"],
+                                        level=level or 3, slash=not on))
+
+    def mousePressEvent(self, event):
+        self.close_panels()  # a click on the bare background closes the open panel
+
+    def keyPressEvent(self, event):
+        if event.key() == Qt.Key.Key_Escape:
+            self.close_panels()
+        else:
+            super().keyPressEvent(event)
+
     def home(self):
         # Win key: back to the launcher
         self.switcher.finish()
+        self.close_panels()
         for w in (self.power_panel, self.admin_panel):
             w.hide()
         self.show()
@@ -89,6 +151,7 @@ class Launcher(QWidget):
 
     def start_app(self, tile):
         e = tile.entry
+        self.close_panels()
         if e.confirm:
             yes, no = QMessageBox.StandardButton.Yes, QMessageBox.StandardButton.No
             if QMessageBox.question(self, e.name, f"{e.name}?", yes | no, no) != yes:

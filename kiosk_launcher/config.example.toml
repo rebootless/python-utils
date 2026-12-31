@@ -9,8 +9,11 @@
 # Protect it with a password: kiosk_launcher --set-admin-password kiosk_shortcuts grabs it at login, so a change needs a new login. Use "" to disable it.
 admin_shortcut = "Ctrl+Alt+Q"
 
-# Volume sliders and input/output device pickers (needs pactl).
+# Speaker button in the top right corner: volume sliders and input/output device pickers (needs pactl).
 audio = true
+
+# Wi-Fi button next to it: on/off switch and the list of networks (needs nmcli, i.e. NetworkManager).
+wifi = true
 
 # Hints in the bottom right corner. Use [] to hide them.
 notes = ["Alt+Tab: switch windows", "Ctrl+Alt+Del: power management"]

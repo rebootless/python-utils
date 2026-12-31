@@ -1,39 +1,46 @@
 """Output and input rows: device picker, volume slider, current value."""
 
 from PyQt6.QtCore import Qt, QTimer
-from PyQt6.QtWidgets import QComboBox, QFrame, QGridLayout, QLabel, QSlider
+from PyQt6.QtWidgets import QComboBox, QHBoxLayout, QLabel, QSlider, QVBoxLayout
 
 from kiosk.launcher import pactl
+from kiosk.launcher.widgets.popover import Popover
 
 
-class Audio(QFrame):
-    def __init__(self):
-        super().__init__()
-        self.setObjectName("panel")
-        grid = QGridLayout(self)
-        grid.setContentsMargins(18, 14, 18, 14)
-        grid.setHorizontalSpacing(12)
-        grid.setVerticalSpacing(8)
+class Audio(Popover):
+    def __init__(self, launcher):
+        super().__init__(launcher, "Sound", 400)
         self.rows, self.seen = {}, {}
-        for r, (kind, label) in enumerate((("sink", "Output"), ("source", "Input"))):
+        for kind, label in (("sink", "Output"), ("source", "Input")):
             combo, slider, value = QComboBox(), QSlider(Qt.Orientation.Horizontal), QLabel()
-            combo.setMinimumWidth(300)
             slider.setRange(0, 100)
-            slider.setMinimumWidth(200)
             slider.setTracking(False)  # one pactl call per drag, on release
             value.setMinimumWidth(44)
+            value.setAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
             name = QLabel(label)
             name.setObjectName("muted")
-            for c, widget in enumerate((name, combo, slider, value)):
-                grid.addWidget(widget, r, c)
+            level = QHBoxLayout()
+            level.addWidget(slider, 1)
+            level.addWidget(value)
+            box = QVBoxLayout()
+            box.setSpacing(6)
+            box.addWidget(name)
+            box.addWidget(combo)
+            box.addLayout(level)
+            self.body.addLayout(box)
             combo.activated.connect(lambda _, k=kind: self.pick(k))
             slider.sliderMoved.connect(lambda v, label=value: label.setText(f"{v}%"))
             slider.valueChanged.connect(lambda v, k=kind: self.volume(k, v))
             self.rows[kind] = (combo, slider, value)
+        self.timer = QTimer(self, interval=2500, timeout=self.tick)
+        self.timer.start()
+
+    def opened(self):
         self.refresh()
-        self.timer = QTimer(self)
-        self.timer.timeout.connect(self.refresh)
-        self.timer.start(2500)
+
+    def tick(self):
+        if self.isVisible():
+            self.refresh()
 
     def refresh(self):
         # Re-read the devices; headphones and microphones can be plugged in at any time

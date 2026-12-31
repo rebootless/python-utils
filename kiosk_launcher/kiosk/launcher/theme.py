@@ -29,6 +29,22 @@ QLabel#warn { color: #f0b86e; }
 QLabel#dot { background: $running; border-radius: 5px; }
 QFrame#panel { background: rgba(255,255,255,0.07); border: 1px solid rgba(255,255,255,0.10);
                border-radius: 16px; }
+QFrame#popover { background: $card; border: 1px solid $card_border; border-radius: 18px; }
+QToolButton#barbtn { background: rgba(255,255,255,0.09); border: 1px solid rgba(255,255,255,0.16);
+                     border-radius: 24px; }
+QToolButton#barbtn:hover, QToolButton#barbtn:focus { border-color: $accent; }
+QToolButton#barbtn[open="true"] { background: rgba($accent_rgb,0.25); border-color: $accent; }
+QPushButton#toggle { padding: 4px 14px; border-radius: 12px; }
+QPushButton#toggle:checked { background: $accent; border-color: $accent; color: $bg_from; }
+QPushButton#net { text-align: left; background: transparent; border: 1px solid transparent;
+                  border-radius: 10px; padding: 8px 10px; }
+QPushButton#net:hover, QPushButton#net:focus { background: rgba(255,255,255,0.09); }
+QPushButton#net[active="true"] { border-color: $accent; background: rgba($accent_rgb,0.16); }
+QScrollArea, QScrollArea > QWidget > QWidget { background: transparent; border: none; }
+QScrollBar:vertical { background: transparent; width: 8px; margin: 0; }
+QScrollBar::handle:vertical { background: rgba(255,255,255,0.25); border-radius: 4px; min-height: 24px; }
+QScrollBar::add-line:vertical, QScrollBar::sub-line:vertical { height: 0; }
+QScrollBar::add-page:vertical, QScrollBar::sub-page:vertical { background: transparent; }
 QFrame#card { background: $card; border: 1px solid $card_border; border-radius: 22px; }
 QToolButton#tile { background: rgba(255,255,255,0.07); border: 1px solid rgba(255,255,255,0.10);
                    border-radius: 20px; font-size: 16px; padding: 10px; }

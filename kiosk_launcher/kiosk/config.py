@@ -14,6 +14,7 @@ from pathlib import Path
 DEFAULTS = {
     "admin_shortcut": "Ctrl+Alt+Q",
     "audio": True,
+    "wifi": True,
     "notes": ["Alt+Tab: switch windows", "Ctrl+Alt+Del: power management"],
     "wallpaper": "",
     "icon_theme": "",

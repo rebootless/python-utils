@@ -24,13 +24,15 @@ def set_password():
     return 0
 
 
-def check(conf, apps, power, skipped, audio):
+def check(conf, apps, power, skipped, audio, wifi):
     for e in apps:
         print(f"ok    {e.name}: {shlex.join(e.argv)}")
     for e in power:
         print(f"ok    {e.name} (power): {shlex.join(e.argv)}")
     if audio:
         print("ok    audio: pactl")
+    if wifi:
+        print("ok    wifi: nmcli")
     kill = {str(n).lower() for n in conf["kill"]}
     print(f"ok    kill list: {len(kill)} programs")
     for e in apps:
@@ -67,9 +69,13 @@ def main():
     if audio and shutil.which("pactl") is None:
         skipped.append("audio: pactl not found")
         audio = False
+    wifi = bool(conf["wifi"])
+    if wifi and shutil.which("nmcli") is None:
+        skipped.append("wifi: nmcli not found")
+        wifi = False
 
     if args.check:
-        return check(conf, apps, power, skipped, audio)
+        return check(conf, apps, power, skipped, audio, wifi)
     for msg in skipped:
         print(f"skip: {msg}", file=sys.stderr)
     if not apps:
@@ -81,4 +87,4 @@ def main():
         from kiosk.launcher import app
     except ImportError:
         sys.exit("Error: PyQt6 is not installed. Install it with: apt install python3-pyqt6")
-    return app.run(conf, apps, power, audio, args.config)
+    return app.run(conf, apps, power, audio, wifi, args.config)
