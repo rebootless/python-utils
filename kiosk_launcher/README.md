@@ -177,6 +177,16 @@ bg_to = "#2a1a10"
 
 All color names and their defaults are at the top of `kiosk/launcher/theme.py`.
 
+The look itself (sizes, radii, fonts, hover states) is the stylesheet `kiosk/launcher/theme.qss`, written in Qt Style Sheets, a subset of CSS. Colors in it are `$name` placeholders filled from the palette. To change the look without touching the code, put your own rules into `~/.config/kiosk_launcher/theme.qss`; the file is added after the built-in one, so its rules win, and the same `$name` placeholders work in it:
+
+```css
+QLabel#clock { font-size: 64px; }
+QToolButton#tile { border-radius: 28px; }
+* { font-family: "Inter"; }
+```
+
+The launcher reads it at start; restart the launcher from the admin panel to apply a change.
+
 ### Validation
 
 ```bash
@@ -309,7 +319,8 @@ kiosk_launcher/
     │   ├── supervisor.py        restarts the launcher when it exits
     │   ├── app.py               builds the Qt application; maps commands to actions
     │   ├── server.py            the launcher's end of the socket (command registry)
-    │   ├── theme.py             colors and the stylesheet
+    │   ├── theme.py             colors; builds the stylesheet from theme.qss
+    │   ├── theme.qss            the stylesheet (Qt Style Sheets)
     │   ├── xwin.py              list, activate and close windows (EWMH)
     │   ├── watchdog.py          the kill list
     │   ├── pactl.py             audio through pactl
@@ -345,7 +356,7 @@ The two programs only talk through a Unix socket (`$XDG_RUNTIME_DIR/kiosk_launch
 | make a key do something in the launcher | give its `Binding` a command, then add `server.register("name", action)` in `kiosk/launcher/app.py` |
 | add a new window (panel) | subclass `Popup` in a new file in `kiosk/launcher/widgets/`, create it in `window.py`, register a command for it |
 | change colors | `[theme]` in `config.toml`, or `PALETTE` in `kiosk/launcher/theme.py` |
-| change fonts, sizes, shapes | the stylesheet in `kiosk/launcher/theme.py` |
+| change fonts, sizes, shapes | `kiosk/launcher/theme.qss`, or your own rules in `~/.config/kiosk_launcher/theme.qss` |
 | change the tile look or size | `kiosk/launcher/widgets/tile.py` |
 | add a top-level config key | its default in `DEFAULTS` in `kiosk/config.py`, then read `conf["key"]` where it is needed |
 | change how windows are matched to tiles | `windows_of` in `kiosk/launcher/widgets/window.py`, `resolve` in `kiosk/config.py` |

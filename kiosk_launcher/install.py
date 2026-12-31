@@ -56,8 +56,8 @@ def confirm():
 
 
 def sources():
-    # Every .py file of the kiosk package, relative to the repository
-    return sorted(p for p in (SCRIPT_DIR / "kiosk").rglob("*.py") if "__pycache__" not in p.parts)
+    # Every .py and .qss file of the kiosk package, relative to the repository
+    return sorted(p for p in (SCRIPT_DIR / "kiosk").rglob("*") if p.suffix in (".py", ".qss") and "__pycache__" not in p.parts)
 
 
 def put(path, data, mode, dry_run):
@@ -127,7 +127,7 @@ def main():
         dest = SHARE / src.relative_to(SCRIPT_DIR)
         wanted.add(dest)
         put(dest, src.read_bytes(), 0o644, args.dry_run)
-    for stale in sorted(p for p in (SHARE / "kiosk").rglob("*.py") if p not in wanted):
+    for stale in sorted(p for p in (SHARE / "kiosk").rglob("*") if p.suffix in (".py", ".qss") and p not in wanted):
         print(f"{'would remove' if args.dry_run else 'remove'}: {stale}")
         if not args.dry_run:
             stale.unlink()
