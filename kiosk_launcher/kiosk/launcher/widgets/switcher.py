@@ -86,6 +86,15 @@ class Switcher(QWidget):
             self.poll.start()
         self.select((self.index + delta) % len(self.wins))
 
+    def toggle(self):
+        # The top right button: the same list as Alt+Tab, kept open until a window is picked
+        if self.active:
+            return self.finish()
+        self.wins = self.launcher.x.clients(icons=True)
+        if self.wins:
+            self.active, self.index = True, 0
+            self.display()
+
     def select(self, index):
         self.index = index
         for i, card in enumerate(self.cards):

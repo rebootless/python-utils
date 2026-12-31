@@ -64,6 +64,7 @@ class Launcher(QWidget):
         for i, tile in enumerate(self.tiles):
             grid.addWidget(tile, i // cols, i % cols)
         root.addLayout(grid, 1)
+        self.round_button(buttons, "windows", "Windows (Alt+Tab)", self.toggle_switcher)
         if audio:
             self.audio = Audio(self)
             self.speaker = self.bar_button(buttons, self.audio, "Sound")
@@ -73,6 +74,8 @@ class Launcher(QWidget):
             self.wifi_button = self.bar_button(buttons, self.wifi, "Wi-Fi")
             self.wifi.changed.connect(self.show_wifi)
             self.wifi.refresh()
+        if power:
+            self.round_button(buttons, "power", "Power (Ctrl+Alt+Del)", self.open_power)
         bar = QHBoxLayout()
         bar.addStretch(1)
         notes = [str(n) for n in conf["notes"]]
@@ -93,14 +96,33 @@ class Launcher(QWidget):
 
     # --- Top right buttons and their panels
 
-    def bar_button(self, row, panel, tip):
+    def round_button(self, row, icon, tip, action):
+        # A round button that runs an action (opens a window); icon is a name from icons.symbol
         button = QToolButton()
         button.setObjectName("barbtn")
         button.setFixedSize(48, 48)
         button.setIconSize(QSize(26, 26))
+        button.setIcon(symbol(icon, self.theme["text"]))
         button.setToolTip(tip)
-        button.clicked.connect(lambda: self.toggle_panel(panel, button))
+        if action:
+            button.clicked.connect(action)
         row.addWidget(button)
+        return button
+
+    def toggle_switcher(self):
+        was_open = self.switcher.active
+        self.close_panels()
+        if not was_open:
+            self.switcher.toggle()
+
+    def open_power(self):
+        self.close_panels()
+        self.power_panel.present()
+
+    def bar_button(self, row, panel, tip):
+        # A round button that opens a card under itself
+        button = self.round_button(row, "speaker", tip, None)
+        button.clicked.connect(lambda: self.toggle_panel(panel, button))
         self.popovers.append((panel, button))
         return button
 
@@ -113,6 +135,7 @@ class Launcher(QWidget):
             self.restyle(button)
 
     def close_panels(self):
+        self.switcher.finish()
         for panel, button in self.popovers:
             panel.hide()
             button.setProperty("open", False)

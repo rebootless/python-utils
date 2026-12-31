@@ -27,6 +27,7 @@ Applications are given as a `.desktop` file from the standard application menu o
 | Self-healing | closing or killing the launcher starts it again |
 | Sound | speaker button in the top right corner: output and input device pickers and volume sliders |
 | Wi-Fi | Wi-Fi button next to it: on/off switch and a list of networks to join |
+| Windows, Power | two more buttons in the corner open the Alt+Tab window list and the power window with the mouse |
 
 > [!IMPORTANT]
 > The launcher does not replace the desktop, it only covers it. Before using it as a kiosk:
@@ -238,9 +239,11 @@ The `kill` key lists programs that are terminated as soon as they start: SIGTERM
 kill = ["konsole", "dolphin", "kate", "code"]
 ```
 
-## Sound And Wi-Fi
+## Top Right Buttons
 
-Two round buttons sit in the top right corner. A click opens a card under the button; a click on the background, on a tile or Esc closes it, and the button opens only one card at a time.
+Four round buttons sit in the top right corner: **Windows**, **Sound**, **Wi-Fi** and **Power**.
+
+**Windows** opens the Alt+Tab list (the launcher itself is not in it) and keeps it open until you pick a window, close one with its ×, click the background or press Esc. **Power** opens the Ctrl+Alt+Del window and is hidden when no `[[power]]` entry is usable. Sound and Wi-Fi open a card under their button; a click on the background, on a tile or Esc closes it, and the button opens only one card at a time.
 
 **Speaker** (`audio = true`, needs `pactl`):
 

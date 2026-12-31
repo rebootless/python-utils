@@ -32,7 +32,7 @@ def tint(icon, color, size=64):
 
 
 def symbol(kind, color, size=48, level=3, lock=False, slash=False):
-    # Drawn icons that need no icon theme: "speaker" and "wifi" (level = lit arcs, 0-3)
+    # Drawn icons that need no icon theme: "speaker", "wifi" (level = lit arcs, 0-3), "windows", "power"
     pix = QPixmap(size, size)
     pix.fill(QColor(0, 0, 0, 0))
     p = QPainter(pix)
@@ -52,6 +52,14 @@ def symbol(kind, color, size=48, level=3, lock=False, slash=False):
         for r in (.17, .31):
             p.drawArc(QRectF((.48 - r * .35) * size, (.5 - r) * size, r * 2 * .9 * size, r * 2 * size),
                       -50 * 16, 100 * 16)
+    elif kind == "windows":
+        p.setBrush(Qt.BrushStyle.NoBrush)
+        p.drawRoundedRect(QRectF(size * .16, size * .16, size * .50, size * .42), size * .08, size * .08)
+        p.drawRoundedRect(QRectF(size * .34, size * .42, size * .50, size * .42), size * .08, size * .08)
+    elif kind == "power":
+        p.setBrush(Qt.BrushStyle.NoBrush)
+        p.drawArc(QRectF(size * .22, size * .24, size * .56, size * .56), 120 * 16, 300 * 16)
+        p.drawLine(QPointF(size * .5, size * .14), QPointF(size * .5, size * .48))
     else:
         cx, cy = size * .5, size * .78
         p.setBrush(c)
